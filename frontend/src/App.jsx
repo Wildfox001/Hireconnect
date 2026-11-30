@@ -5,7 +5,10 @@ function App() {
   const [activeTab, setActiveTab] = useState('jobs');
   const [selectedJob, setSelectedJob] = useState(null);
 
-  // 1. डेमो जॉब्स की लिस्ट (डिटेल्स के साथ)
+  // आज का नया फीचर: Search और Location Filter के लिए स्टेट
+  const [searchQuery, setSearchQuery] = useState('');
+  const [locationFilter, setLocationFilter] = useState('All');
+
   const sampleJobs = [
     {
       id: 1,
@@ -36,12 +39,21 @@ function App() {
     },
   ];
 
-  // 2. एप्लिकेशन स्टेटस ट्रैकिंग के लिए स्टेट
+  // सर्च और लोकेशन के आधार पर जॉब्स को फ़िल्टर करने का लॉजिक
+  const filteredJobs = sampleJobs.filter((job) => {
+    const matchesSearch =
+      job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      job.company.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesLocation =
+      locationFilter === 'All' || job.location === locationFilter;
+
+    return matchesSearch && matchesLocation;
+  });
+
   const [applications, setApplications] = useState([
     { id: 101, jobTitle: 'Frontend React Developer', company: 'Qveto Tech', date: '28 Nov 2026', status: 'Under Review' }
   ]);
 
-  // 3. कैंडिडेट प्रोफाइल मैनेजमेंट के लिए स्टेट
   const [profile, setProfile] = useState({
     name: 'Prince Kaushal',
     email: 'harshit@example.com',
@@ -49,7 +61,6 @@ function App() {
     resumeLink: 'https://google.com'
   });
 
-  // जॉब पर अप्लाई करने का फंक्शन
   const handleApply = (job) => {
     const alreadyApplied = applications.some((app) => app.jobTitle === job.title);
     if (alreadyApplied) {
@@ -60,7 +71,7 @@ function App() {
       id: Date.now(),
       jobTitle: job.title,
       company: job.company,
-      date: '29 Nov 2026',
+      date: '30 Nov 2026',
       status: 'Applied'
     };
     setApplications([...applications, newApp]);
@@ -71,7 +82,6 @@ function App() {
 
   return (
     <div>
-      {/* नेविगेशन बार */}
       <nav className="navbar">
         <h2>HireConnect — Candidate Portal</h2>
         <div className="nav-links">
@@ -94,23 +104,45 @@ function App() {
       </nav>
 
       <div className="container">
-        {/* 1. Available Jobs & Job Details View */}
+        {/* 1. Available Jobs with Search & Filter */}
         {activeTab === 'jobs' && !selectedJob && (
           <div>
             <h3>Available Job Openings</h3>
-            <p style={{ marginBottom: '15px', color: '#64748b' }}>Click on a job to view full details or apply</p>
-            {sampleJobs.map((job) => (
-              <div key={job.id} className="card job-card">
-                <div>
-                  <h4>{job.title}</h4>
-                  <p>{job.company} • {job.location} • <strong>{job.stipend}</strong></p>
-                </div>
-                <div>
-                  <button className="btn-secondary" onClick={() => setSelectedJob(job)}>View Details</button>
-                  <button className="btn-primary" onClick={() => handleApply(job)}>Apply Now</button>
-                </div>
+            <p style={{ marginBottom: '15px', color: '#64748b' }}>Search by role or filter by location</p>
+
+            {/* नया Search और Location Filter बार */}
+            <div className="filter-bar">
+              <input
+                type="text"
+                placeholder="Search by job title or company..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
+                <option value="All">All Locations</option>
+                <option value="Remote">Remote</option>
+                <option value="Bangalore">Bangalore</option>
+              </select>
+            </div>
+
+            {filteredJobs.length === 0 ? (
+              <div className="card">
+                <p>No jobs match your search criteria.</p>
               </div>
-            ))}
+            ) : (
+              filteredJobs.map((job) => (
+                <div key={job.id} className="card job-card">
+                  <div>
+                    <h4>{job.title}</h4>
+                    <p>{job.company} • {job.location} • <strong>{job.stipend}</strong></p>
+                  </div>
+                  <div>
+                    <button className="btn-secondary" onClick={() => setSelectedJob(job)}>View Details</button>
+                    <button className="btn-primary" onClick={() => handleApply(job)}>Apply Now</button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
 
@@ -203,23 +235,3 @@ function App() {
               </div>
               <div className="form-group">
                 <label>Email Address</label>
-                <input type="email" placeholder="harshit@example.com" required />
-              </div>
-              <div className="form-group">
-                <label>Skills (e.g. HTML, CSS, React)</label>
-                <input type="text" placeholder="HTML, CSS, JavaScript" required />
-              </div>
-              <div className="form-group">
-                <label>Password</label>
-                <input type="password" placeholder="Create a password" required />
-              </div>
-              <button type="submit" className="btn-primary" style={{ width: '100%' }}>Register</button>
-            </form>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default App;
