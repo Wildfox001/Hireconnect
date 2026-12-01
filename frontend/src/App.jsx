@@ -543,11 +543,16 @@ function Overview({
   onCreateJob,
   onSelect
 }) {
-  const counts = [248, 96, 42, 18, 8]
+  const counts = [120, 72, 32, 16, 8] // Current-stage counts; total = 248
   const activeJobs = jobs.filter(j => j.status === 'Published').length
 
   return (
     <>
+      <div className="demo-data-banner" role="note">
+        <strong>DEMO DATA</strong>
+        <span>Sample candidates, jobs and recruitment metrics for the HireConnect UI prototype.</span>
+      </div>
+
       <PageHeading
         eyebrow="TUESDAY, DECEMBER 1, 2026"
         title="Good morning, HR Manager 👋"
@@ -571,7 +576,7 @@ function Overview({
           <div className="panel-heading">
             <div>
               <h2>Recruitment pipeline</h2>
-              <p>Candidate progress across recruitment stages</p>
+              <p>Current stage per candidate · 248 total applications</p>
             </div>
             <button className="text-button" onClick={() => onNavigate('pipeline')}>
               View pipeline →
@@ -596,7 +601,7 @@ function Overview({
           <div className="panel-heading">
             <div>
               <h2>Application overview</h2>
-              <p>Applications by recruitment stage</p>
+              <p>248 demo applications · mutually exclusive current stages</p>
             </div>
           </div>
 
@@ -999,7 +1004,7 @@ function AnalyticsPage() {
         <div className="panel-heading">
           <div>
             <h2>Recruitment funnel</h2>
-            <p>Illustrative candidate distribution by stage</p>
+            <p>Sample candidate distribution by current stage · totals 248</p>
           </div>
         </div>
 
@@ -1009,12 +1014,12 @@ function AnalyticsPage() {
             <div className="funnel-track">
               <div style={{ width: `${[100, 62, 35, 18, 9][i]}%` }} />
             </div>
-            <strong>{[248, 96, 42, 18, 8][i]}</strong>
+            <strong>{[120, 72, 32, 16, 8][i]}</strong>
           </div>
         ))}
 
         <p className="chart-disclaimer">
-          Sample figures for the initial UI prototype.
+          All figures on this dashboard are illustrative demonstration data, not live recruitment records.
         </p>
       </section>
     </>
