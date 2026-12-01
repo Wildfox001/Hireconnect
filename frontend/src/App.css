@@ -116,3 +116,12 @@ body {
 .filter-bar input {
   flex: 1;
 }
+.error-msg {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  padding: 10px;
+  border-radius: 5px;
+  margin-bottom: 15px;
+  font-size: 14px;
+  border-left: 4px solid #dc2626;
+}
