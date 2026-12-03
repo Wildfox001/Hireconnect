@@ -1,0 +1,36 @@
+
+const express = require("express");
+const router = express.Router();
+
+const {
+    register,
+    login
+} = require("../controllers/authController");
+
+const authenticateToken = require("../middleware/authMiddleware");
+
+const {
+    acceptHrInvitation
+} = require("../controllers/hrInvitationController");
+
+const { authLimiter } = require("../middleware/rateLimitMiddleware");
+
+const validatePassword = require("../middleware/passwordMiddleware");
+
+const validateEmail = require("../middleware/emailMiddleware");
+
+router.post("/register",authLimiter ,validateEmail, validatePassword , register);
+router.post("/login", authLimiter,validateEmail , login);
+
+// Protected route: any authenticated user
+router.get("/me", authenticateToken, (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "Authentication successful",
+        user: req.user
+    });
+});
+
+router.post("/accept-hr-invitation", authLimiter, validatePassword, acceptHrInvitation);
+
+module.exports = router;

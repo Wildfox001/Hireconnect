@@ -1,0 +1,1624 @@
+--
+-- PostgreSQL database dump
+--
+
+\restrict mmVuauBy9YngTL1MnaznvDi7qLqWzTg5FSRYR0axZf1LTj9GtyCf8rKhk7XQfe2
+
+-- Dumped from database version 18.7
+-- Dumped by pg_dump version 18.7
+
+-- Started on 2026-12-01 14:25:28
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- TOC entry 892 (class 1247 OID 16416)
+-- Name: application_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.application_status AS ENUM (
+    'applied',
+    'screening',
+    'interview',
+    'selected',
+    'offered',
+    'hired',
+    'rejected',
+    'withdrawn'
+);
+
+
+ALTER TYPE public.application_status OWNER TO postgres;
+
+--
+-- TOC entry 889 (class 1247 OID 16406)
+-- Name: employment_type; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.employment_type AS ENUM (
+    'full_time',
+    'part_time',
+    'internship',
+    'contract'
+);
+
+
+ALTER TYPE public.employment_type OWNER TO postgres;
+
+--
+-- TOC entry 895 (class 1247 OID 16434)
+-- Name: interview_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.interview_status AS ENUM (
+    'scheduled',
+    'rescheduled',
+    'completed',
+    'cancelled',
+    'no_show'
+);
+
+
+ALTER TYPE public.interview_status OWNER TO postgres;
+
+--
+-- TOC entry 886 (class 1247 OID 16396)
+-- Name: job_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.job_status AS ENUM (
+    'draft',
+    'published',
+    'closed',
+    'archived'
+);
+
+
+ALTER TYPE public.job_status OWNER TO postgres;
+
+--
+-- TOC entry 910 (class 1247 OID 16484)
+-- Name: notification_channel; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.notification_channel AS ENUM (
+    'email'
+);
+
+
+ALTER TYPE public.notification_channel OWNER TO postgres;
+
+--
+-- TOC entry 907 (class 1247 OID 16476)
+-- Name: notification_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.notification_status AS ENUM (
+    'pending',
+    'sent',
+    'failed'
+);
+
+
+ALTER TYPE public.notification_status OWNER TO postgres;
+
+--
+-- TOC entry 904 (class 1247 OID 16462)
+-- Name: offer_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.offer_status AS ENUM (
+    'draft',
+    'issued',
+    'accepted',
+    'declined',
+    'expired',
+    'withdrawn'
+);
+
+
+ALTER TYPE public.offer_status OWNER TO postgres;
+
+--
+-- TOC entry 901 (class 1247 OID 16454)
+-- Name: recommendation_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.recommendation_status AS ENUM (
+    'recommended',
+    'rejected',
+    'on_hold'
+);
+
+
+ALTER TYPE public.recommendation_status OWNER TO postgres;
+
+--
+-- TOC entry 898 (class 1247 OID 16446)
+-- Name: schedule_change_type; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.schedule_change_type AS ENUM (
+    'scheduled',
+    'rescheduled',
+    'cancelled'
+);
+
+
+ALTER TYPE public.schedule_change_type OWNER TO postgres;
+
+--
+-- TOC entry 913 (class 1247 OID 16488)
+-- Name: task_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.task_status AS ENUM (
+    'pending',
+    'in_progress',
+    'completed'
+);
+
+
+ALTER TYPE public.task_status OWNER TO postgres;
+
+--
+-- TOC entry 883 (class 1247 OID 16388)
+-- Name: user_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.user_status AS ENUM (
+    'pending',
+    'active',
+    'suspended'
+);
+
+
+ALTER TYPE public.user_status OWNER TO postgres;
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- TOC entry 234 (class 1259 OID 16604)
+-- Name: application_status_history; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.application_status_history (
+    id bigint NOT NULL,
+    application_id bigint NOT NULL,
+    changed_by bigint,
+    previous_status public.application_status,
+    new_status public.application_status NOT NULL,
+    remarks text,
+    changed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.application_status_history OWNER TO postgres;
+
+--
+-- TOC entry 5250 (class 0 OID 0)
+-- Dependencies: 234
+-- Name: TABLE application_status_history; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.application_status_history IS 'Maintains an audit trail of application pipeline changes.';
+
+
+--
+-- TOC entry 233 (class 1259 OID 16603)
+-- Name: application_status_history_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.application_status_history ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.application_status_history_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 232 (class 1259 OID 16588)
+-- Name: applications; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.applications (
+    id bigint NOT NULL,
+    candidate_profile_id bigint NOT NULL,
+    job_id bigint NOT NULL,
+    resume_id bigint NOT NULL,
+    status public.application_status DEFAULT 'applied'::public.application_status NOT NULL,
+    cover_letter text,
+    applied_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.applications OWNER TO postgres;
+
+--
+-- TOC entry 5251 (class 0 OID 0)
+-- Dependencies: 232
+-- Name: TABLE applications; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.applications IS 'Every application must reference the resume submitted by the same candidate. A candidate can apply only once to a particular job.';
+
+
+--
+-- TOC entry 231 (class 1259 OID 16587)
+-- Name: applications_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.applications ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.applications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 226 (class 1259 OID 16543)
+-- Name: candidate_profiles; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.candidate_profiles (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    education text,
+    skills text,
+    experience_years numeric(4,1),
+    current_location character varying(150),
+    portfolio_url character varying(255),
+    linkedin_url character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.candidate_profiles OWNER TO postgres;
+
+--
+-- TOC entry 5252 (class 0 OID 0)
+-- Dependencies: 226
+-- Name: TABLE candidate_profiles; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.candidate_profiles IS 'Each candidate user has one candidate profile.';
+
+
+--
+-- TOC entry 225 (class 1259 OID 16542)
+-- Name: candidate_profiles_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.candidate_profiles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.candidate_profiles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 222 (class 1259 OID 16510)
+-- Name: companies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.companies (
+    id bigint NOT NULL,
+    company_name character varying(150) NOT NULL,
+    email character varying(150),
+    website character varying(255),
+    description text,
+    address text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.companies OWNER TO postgres;
+
+--
+-- TOC entry 221 (class 1259 OID 16509)
+-- Name: companies_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.companies ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.companies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 240 (class 1259 OID 16643)
+-- Name: interview_feedback; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.interview_feedback (
+    id bigint NOT NULL,
+    interview_id bigint NOT NULL,
+    interviewer_user_id bigint NOT NULL,
+    rating integer,
+    comments text,
+    recommendation public.recommendation_status,
+    submitted_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT interview_feedback_rating_check CHECK (((rating >= 1) AND (rating <= 5)))
+);
+
+
+ALTER TABLE public.interview_feedback OWNER TO postgres;
+
+--
+-- TOC entry 5253 (class 0 OID 0)
+-- Dependencies: 240
+-- Name: TABLE interview_feedback; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.interview_feedback IS 'Interview rating must be between 1 and 5. NULL rating is allowed when no numeric rating is provided.';
+
+
+--
+-- TOC entry 239 (class 1259 OID 16642)
+-- Name: interview_feedback_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.interview_feedback ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.interview_feedback_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 238 (class 1259 OID 16632)
+-- Name: interview_participants; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.interview_participants (
+    id bigint NOT NULL,
+    interview_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    participant_role character varying(50),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.interview_participants OWNER TO postgres;
+
+--
+-- TOC entry 5254 (class 0 OID 0)
+-- Dependencies: 238
+-- Name: TABLE interview_participants; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.interview_participants IS 'Stores HR staff and interviewers assigned to an interview. Prevents duplicate participant assignments.';
+
+
+--
+-- TOC entry 237 (class 1259 OID 16631)
+-- Name: interview_participants_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.interview_participants ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.interview_participants_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 242 (class 1259 OID 16657)
+-- Name: interview_schedule_history; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.interview_schedule_history (
+    id bigint NOT NULL,
+    interview_id bigint NOT NULL,
+    changed_by bigint,
+    change_type public.schedule_change_type NOT NULL,
+    previous_scheduled_at timestamp with time zone,
+    new_scheduled_at timestamp with time zone,
+    reason text,
+    changed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.interview_schedule_history OWNER TO postgres;
+
+--
+-- TOC entry 5255 (class 0 OID 0)
+-- Dependencies: 242
+-- Name: TABLE interview_schedule_history; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.interview_schedule_history IS 'Stores original scheduling, rescheduling and cancellation history.';
+
+
+--
+-- TOC entry 241 (class 1259 OID 16656)
+-- Name: interview_schedule_history_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.interview_schedule_history ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.interview_schedule_history_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 236 (class 1259 OID 16617)
+-- Name: interviews; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.interviews (
+    id bigint NOT NULL,
+    application_id bigint NOT NULL,
+    scheduled_at timestamp with time zone NOT NULL,
+    duration_minutes integer,
+    interview_type character varying(50),
+    meeting_link character varying(500),
+    location character varying(255),
+    status public.interview_status DEFAULT 'scheduled'::public.interview_status NOT NULL,
+    cancellation_reason text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.interviews OWNER TO postgres;
+
+--
+-- TOC entry 5256 (class 0 OID 0)
+-- Dependencies: 236
+-- Name: TABLE interviews; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.interviews IS 'Stores the current interview schedule. Previous schedules are stored separately.';
+
+
+--
+-- TOC entry 235 (class 1259 OID 16616)
+-- Name: interviews_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.interviews ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.interviews_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 228 (class 1259 OID 16557)
+-- Name: jobs; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.jobs (
+    id bigint NOT NULL,
+    company_id bigint NOT NULL,
+    created_by bigint NOT NULL,
+    job_title character varying(150) NOT NULL,
+    description text NOT NULL,
+    requirements text,
+    location character varying(150),
+    employment_type public.employment_type,
+    salary_min numeric(12,2),
+    salary_max numeric(12,2),
+    status public.job_status DEFAULT 'draft'::public.job_status NOT NULL,
+    published_at timestamp with time zone,
+    closing_date date,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.jobs OWNER TO postgres;
+
+--
+-- TOC entry 5257 (class 0 OID 0)
+-- Dependencies: 228
+-- Name: TABLE jobs; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.jobs IS 'Jobs belong to one company and are created by an authorized user.';
+
+
+--
+-- TOC entry 227 (class 1259 OID 16556)
+-- Name: jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.jobs ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.jobs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 248 (class 1259 OID 16706)
+-- Name: notifications; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.notifications (
+    id bigint NOT NULL,
+    recipient_user_id bigint NOT NULL,
+    application_id bigint,
+    channel public.notification_channel DEFAULT 'email'::public.notification_channel NOT NULL,
+    event_type character varying(100) NOT NULL,
+    recipient_email character varying(150),
+    subject character varying(255),
+    message text,
+    delivery_status public.notification_status DEFAULT 'pending'::public.notification_status NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    provider_name character varying(100),
+    provider_message_id character varying(255),
+    error_message text,
+    last_attempt_at timestamp with time zone,
+    sent_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.notifications OWNER TO postgres;
+
+--
+-- TOC entry 5258 (class 0 OID 0)
+-- Dependencies: 248
+-- Name: TABLE notifications; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.notifications IS 'Tracks notification delivery attempts, provider responses and failures.';
+
+
+--
+-- TOC entry 247 (class 1259 OID 16705)
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.notifications ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.notifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 244 (class 1259 OID 16670)
+-- Name: offer_templates; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.offer_templates (
+    id bigint NOT NULL,
+    company_id bigint,
+    template_name character varying(150) NOT NULL,
+    template_body text NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    is_active boolean DEFAULT false NOT NULL,
+    created_by bigint NOT NULL,
+    approved_by bigint,
+    approved_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.offer_templates OWNER TO postgres;
+
+--
+-- TOC entry 5259 (class 0 OID 0)
+-- Dependencies: 244
+-- Name: TABLE offer_templates; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.offer_templates IS 'Company-specific templates use company_id. NULL company_id represents a global template.';
+
+
+--
+-- TOC entry 243 (class 1259 OID 16669)
+-- Name: offer_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.offer_templates ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.offer_templates_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 246 (class 1259 OID 16688)
+-- Name: offers; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.offers (
+    id bigint NOT NULL,
+    application_id bigint NOT NULL,
+    template_id bigint,
+    salary numeric(12,2),
+    currency_code character varying(3) DEFAULT 'INR'::character varying NOT NULL,
+    offer_letter_path character varying(500),
+    created_by bigint,
+    approved_by bigint,
+    issued_at timestamp with time zone,
+    expiry_date date,
+    start_date date,
+    status public.offer_status DEFAULT 'draft'::public.offer_status NOT NULL,
+    responded_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.offers OWNER TO postgres;
+
+--
+-- TOC entry 5260 (class 0 OID 0)
+-- Dependencies: 246
+-- Name: TABLE offers; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.offers IS 'One offer per application. Offer documents must be stored privately.';
+
+
+--
+-- TOC entry 245 (class 1259 OID 16687)
+-- Name: offers_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.offers ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.offers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 250 (class 1259 OID 16725)
+-- Name: onboarding_tasks; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.onboarding_tasks (
+    id bigint NOT NULL,
+    offer_id bigint NOT NULL,
+    task_name character varying(200) NOT NULL,
+    description text,
+    assigned_to bigint,
+    due_date date,
+    status public.task_status DEFAULT 'pending'::public.task_status NOT NULL,
+    completed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.onboarding_tasks OWNER TO postgres;
+
+--
+-- TOC entry 5261 (class 0 OID 0)
+-- Dependencies: 250
+-- Name: TABLE onboarding_tasks; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.onboarding_tasks IS 'Onboarding tasks are linked to offers.';
+
+
+--
+-- TOC entry 249 (class 1259 OID 16724)
+-- Name: onboarding_tasks_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.onboarding_tasks ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.onboarding_tasks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 230 (class 1259 OID 16574)
+-- Name: resumes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.resumes (
+    id bigint NOT NULL,
+    candidate_profile_id bigint NOT NULL,
+    file_name character varying(255) NOT NULL,
+    storage_path character varying(500) NOT NULL,
+    mime_type character varying(100),
+    file_size bigint,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.resumes OWNER TO postgres;
+
+--
+-- TOC entry 5262 (class 0 OID 0)
+-- Dependencies: 230
+-- Name: TABLE resumes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.resumes IS 'A candidate can upload multiple resumes. Resume files must be stored privately.';
+
+
+--
+-- TOC entry 229 (class 1259 OID 16573)
+-- Name: resumes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.resumes ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.resumes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 220 (class 1259 OID 16496)
+-- Name: roles; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.roles (
+    id bigint NOT NULL,
+    role_name character varying(30) NOT NULL,
+    description text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+ALTER TABLE public.roles OWNER TO postgres;
+
+--
+-- TOC entry 5263 (class 0 OID 0)
+-- Dependencies: 220
+-- Name: TABLE roles; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.roles IS 'Seed values: admin, hr, candidate.';
+
+
+--
+-- TOC entry 219 (class 1259 OID 16495)
+-- Name: roles_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.roles ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.roles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 224 (class 1259 OID 16522)
+-- Name: users; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    role_id bigint NOT NULL,
+    company_id bigint,
+    full_name character varying(150) NOT NULL,
+    email character varying(150) NOT NULL,
+    password_hash character varying(255) NOT NULL,
+    phone character varying(20),
+    status public.user_status DEFAULT 'pending'::public.user_status NOT NULL,
+    email_verified boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone
+);
+
+
+ALTER TABLE public.users OWNER TO postgres;
+
+--
+-- TOC entry 5264 (class 0 OID 0)
+-- Dependencies: 224
+-- Name: TABLE users; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.users IS 'HR must belong to exactly one company. Admin and Candidate must have NULL company_id. Enforce this rule using PostgreSQL constraints or triggers.';
+
+
+--
+-- TOC entry 223 (class 1259 OID 16521)
+-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.users ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.users_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- TOC entry 5031 (class 2606 OID 16615)
+-- Name: application_status_history application_status_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.application_status_history
+    ADD CONSTRAINT application_status_history_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5024 (class 2606 OID 16602)
+-- Name: applications applications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.applications
+    ADD CONSTRAINT applications_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5007 (class 2606 OID 16553)
+-- Name: candidate_profiles candidate_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.candidate_profiles
+    ADD CONSTRAINT candidate_profiles_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5009 (class 2606 OID 16555)
+-- Name: candidate_profiles candidate_profiles_user_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.candidate_profiles
+    ADD CONSTRAINT candidate_profiles_user_id_key UNIQUE (user_id);
+
+
+--
+-- TOC entry 4999 (class 2606 OID 16520)
+-- Name: companies companies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.companies
+    ADD CONSTRAINT companies_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5042 (class 2606 OID 16655)
+-- Name: interview_feedback interview_feedback_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_feedback
+    ADD CONSTRAINT interview_feedback_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5039 (class 2606 OID 16641)
+-- Name: interview_participants interview_participants_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_participants
+    ADD CONSTRAINT interview_participants_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5047 (class 2606 OID 16668)
+-- Name: interview_schedule_history interview_schedule_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_schedule_history
+    ADD CONSTRAINT interview_schedule_history_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5034 (class 2606 OID 16630)
+-- Name: interviews interviews_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interviews
+    ADD CONSTRAINT interviews_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5014 (class 2606 OID 16572)
+-- Name: jobs jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.jobs
+    ADD CONSTRAINT jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5062 (class 2606 OID 16723)
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5051 (class 2606 OID 16686)
+-- Name: offer_templates offer_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_templates
+    ADD CONSTRAINT offer_templates_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5053 (class 2606 OID 16704)
+-- Name: offers offers_application_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_application_id_key UNIQUE (application_id);
+
+
+--
+-- TOC entry 5055 (class 2606 OID 16702)
+-- Name: offers offers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5068 (class 2606 OID 16738)
+-- Name: onboarding_tasks onboarding_tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.onboarding_tasks
+    ADD CONSTRAINT onboarding_tasks_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5019 (class 2606 OID 16586)
+-- Name: resumes resumes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.resumes
+    ADD CONSTRAINT resumes_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 4995 (class 2606 OID 16506)
+-- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 4997 (class 2606 OID 16508)
+-- Name: roles roles_role_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_role_name_key UNIQUE (role_name);
+
+
+--
+-- TOC entry 5002 (class 2606 OID 16541)
+-- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_email_key UNIQUE (email);
+
+
+--
+-- TOC entry 5004 (class 2606 OID 16539)
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5027 (class 1259 OID 16752)
+-- Name: application_status_history_application_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX application_status_history_application_id_idx ON public.application_status_history USING btree (application_id);
+
+
+--
+-- TOC entry 5028 (class 1259 OID 16754)
+-- Name: application_status_history_changed_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX application_status_history_changed_at_idx ON public.application_status_history USING btree (changed_at);
+
+
+--
+-- TOC entry 5029 (class 1259 OID 16753)
+-- Name: application_status_history_changed_by_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX application_status_history_changed_by_idx ON public.application_status_history USING btree (changed_by);
+
+
+--
+-- TOC entry 5020 (class 1259 OID 16749)
+-- Name: applications_candidate_profile_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX applications_candidate_profile_id_idx ON public.applications USING btree (candidate_profile_id);
+
+
+--
+-- TOC entry 5021 (class 1259 OID 16747)
+-- Name: applications_candidate_profile_id_job_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX applications_candidate_profile_id_job_id_idx ON public.applications USING btree (candidate_profile_id, job_id);
+
+
+--
+-- TOC entry 5022 (class 1259 OID 16750)
+-- Name: applications_job_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX applications_job_id_idx ON public.applications USING btree (job_id);
+
+
+--
+-- TOC entry 5025 (class 1259 OID 16748)
+-- Name: applications_resume_id_candidate_profile_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX applications_resume_id_candidate_profile_id_idx ON public.applications USING btree (resume_id, candidate_profile_id);
+
+
+--
+-- TOC entry 5026 (class 1259 OID 16751)
+-- Name: applications_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX applications_status_idx ON public.applications USING btree (status);
+
+
+--
+-- TOC entry 5040 (class 1259 OID 16759)
+-- Name: interview_feedback_interview_id_interviewer_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX interview_feedback_interview_id_interviewer_user_id_idx ON public.interview_feedback USING btree (interview_id, interviewer_user_id);
+
+
+--
+-- TOC entry 5037 (class 1259 OID 16758)
+-- Name: interview_participants_interview_id_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX interview_participants_interview_id_user_id_idx ON public.interview_participants USING btree (interview_id, user_id);
+
+
+--
+-- TOC entry 5043 (class 1259 OID 16762)
+-- Name: interview_schedule_history_changed_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interview_schedule_history_changed_at_idx ON public.interview_schedule_history USING btree (changed_at);
+
+
+--
+-- TOC entry 5044 (class 1259 OID 16761)
+-- Name: interview_schedule_history_changed_by_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interview_schedule_history_changed_by_idx ON public.interview_schedule_history USING btree (changed_by);
+
+
+--
+-- TOC entry 5045 (class 1259 OID 16760)
+-- Name: interview_schedule_history_interview_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interview_schedule_history_interview_id_idx ON public.interview_schedule_history USING btree (interview_id);
+
+
+--
+-- TOC entry 5032 (class 1259 OID 16755)
+-- Name: interviews_application_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interviews_application_id_idx ON public.interviews USING btree (application_id);
+
+
+--
+-- TOC entry 5035 (class 1259 OID 16756)
+-- Name: interviews_scheduled_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interviews_scheduled_at_idx ON public.interviews USING btree (scheduled_at);
+
+
+--
+-- TOC entry 5036 (class 1259 OID 16757)
+-- Name: interviews_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX interviews_status_idx ON public.interviews USING btree (status);
+
+
+--
+-- TOC entry 5010 (class 1259 OID 16744)
+-- Name: jobs_closing_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX jobs_closing_date_idx ON public.jobs USING btree (closing_date);
+
+
+--
+-- TOC entry 5011 (class 1259 OID 16741)
+-- Name: jobs_company_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX jobs_company_id_idx ON public.jobs USING btree (company_id);
+
+
+--
+-- TOC entry 5012 (class 1259 OID 16742)
+-- Name: jobs_created_by_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX jobs_created_by_idx ON public.jobs USING btree (created_by);
+
+
+--
+-- TOC entry 5015 (class 1259 OID 16743)
+-- Name: jobs_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX jobs_status_idx ON public.jobs USING btree (status);
+
+
+--
+-- TOC entry 5058 (class 1259 OID 16768)
+-- Name: notifications_application_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notifications_application_id_idx ON public.notifications USING btree (application_id);
+
+
+--
+-- TOC entry 5059 (class 1259 OID 16770)
+-- Name: notifications_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notifications_created_at_idx ON public.notifications USING btree (created_at);
+
+
+--
+-- TOC entry 5060 (class 1259 OID 16769)
+-- Name: notifications_delivery_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notifications_delivery_status_idx ON public.notifications USING btree (delivery_status);
+
+
+--
+-- TOC entry 5063 (class 1259 OID 16767)
+-- Name: notifications_recipient_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notifications_recipient_user_id_idx ON public.notifications USING btree (recipient_user_id);
+
+
+--
+-- TOC entry 5048 (class 1259 OID 16763)
+-- Name: offer_templates_company_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX offer_templates_company_id_idx ON public.offer_templates USING btree (company_id);
+
+
+--
+-- TOC entry 5049 (class 1259 OID 16764)
+-- Name: offer_templates_is_active_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX offer_templates_is_active_idx ON public.offer_templates USING btree (is_active);
+
+
+--
+-- TOC entry 5056 (class 1259 OID 16765)
+-- Name: offers_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX offers_status_idx ON public.offers USING btree (status);
+
+
+--
+-- TOC entry 5057 (class 1259 OID 16766)
+-- Name: offers_template_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX offers_template_id_idx ON public.offers USING btree (template_id);
+
+
+--
+-- TOC entry 5064 (class 1259 OID 16772)
+-- Name: onboarding_tasks_assigned_to_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX onboarding_tasks_assigned_to_idx ON public.onboarding_tasks USING btree (assigned_to);
+
+
+--
+-- TOC entry 5065 (class 1259 OID 16774)
+-- Name: onboarding_tasks_due_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX onboarding_tasks_due_date_idx ON public.onboarding_tasks USING btree (due_date);
+
+
+--
+-- TOC entry 5066 (class 1259 OID 16771)
+-- Name: onboarding_tasks_offer_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX onboarding_tasks_offer_id_idx ON public.onboarding_tasks USING btree (offer_id);
+
+
+--
+-- TOC entry 5069 (class 1259 OID 16773)
+-- Name: onboarding_tasks_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX onboarding_tasks_status_idx ON public.onboarding_tasks USING btree (status);
+
+
+--
+-- TOC entry 5016 (class 1259 OID 16746)
+-- Name: resumes_candidate_profile_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX resumes_candidate_profile_id_idx ON public.resumes USING btree (candidate_profile_id);
+
+
+--
+-- TOC entry 5017 (class 1259 OID 16745)
+-- Name: resumes_id_candidate_profile_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX resumes_id_candidate_profile_id_idx ON public.resumes USING btree (id, candidate_profile_id);
+
+
+--
+-- TOC entry 5000 (class 1259 OID 16740)
+-- Name: users_company_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX users_company_id_idx ON public.users USING btree (company_id);
+
+
+--
+-- TOC entry 5005 (class 1259 OID 16739)
+-- Name: users_role_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX users_role_id_idx ON public.users USING btree (role_id);
+
+
+--
+-- TOC entry 5079 (class 2606 OID 16820)
+-- Name: application_status_history application_status_history_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.application_status_history
+    ADD CONSTRAINT application_status_history_application_id_fkey FOREIGN KEY (application_id) REFERENCES public.applications(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5080 (class 2606 OID 16825)
+-- Name: application_status_history application_status_history_changed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.application_status_history
+    ADD CONSTRAINT application_status_history_changed_by_fkey FOREIGN KEY (changed_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5076 (class 2606 OID 16805)
+-- Name: applications applications_candidate_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.applications
+    ADD CONSTRAINT applications_candidate_profile_id_fkey FOREIGN KEY (candidate_profile_id) REFERENCES public.candidate_profiles(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5077 (class 2606 OID 16810)
+-- Name: applications applications_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.applications
+    ADD CONSTRAINT applications_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.jobs(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5078 (class 2606 OID 16815)
+-- Name: applications applications_resume_id_candidate_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.applications
+    ADD CONSTRAINT applications_resume_id_candidate_profile_id_fkey FOREIGN KEY (resume_id, candidate_profile_id) REFERENCES public.resumes(id, candidate_profile_id) DEFERRABLE;
+
+
+--
+-- TOC entry 5072 (class 2606 OID 16785)
+-- Name: candidate_profiles candidate_profiles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.candidate_profiles
+    ADD CONSTRAINT candidate_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5084 (class 2606 OID 16845)
+-- Name: interview_feedback interview_feedback_interview_id_interviewer_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_feedback
+    ADD CONSTRAINT interview_feedback_interview_id_interviewer_user_id_fkey FOREIGN KEY (interview_id, interviewer_user_id) REFERENCES public.interview_participants(interview_id, user_id) DEFERRABLE;
+
+
+--
+-- TOC entry 5082 (class 2606 OID 16835)
+-- Name: interview_participants interview_participants_interview_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_participants
+    ADD CONSTRAINT interview_participants_interview_id_fkey FOREIGN KEY (interview_id) REFERENCES public.interviews(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5083 (class 2606 OID 16840)
+-- Name: interview_participants interview_participants_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_participants
+    ADD CONSTRAINT interview_participants_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5085 (class 2606 OID 16855)
+-- Name: interview_schedule_history interview_schedule_history_changed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_schedule_history
+    ADD CONSTRAINT interview_schedule_history_changed_by_fkey FOREIGN KEY (changed_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5086 (class 2606 OID 16850)
+-- Name: interview_schedule_history interview_schedule_history_interview_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interview_schedule_history
+    ADD CONSTRAINT interview_schedule_history_interview_id_fkey FOREIGN KEY (interview_id) REFERENCES public.interviews(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5081 (class 2606 OID 16830)
+-- Name: interviews interviews_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.interviews
+    ADD CONSTRAINT interviews_application_id_fkey FOREIGN KEY (application_id) REFERENCES public.applications(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5073 (class 2606 OID 16790)
+-- Name: jobs jobs_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.jobs
+    ADD CONSTRAINT jobs_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5074 (class 2606 OID 16795)
+-- Name: jobs jobs_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.jobs
+    ADD CONSTRAINT jobs_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5094 (class 2606 OID 16900)
+-- Name: notifications notifications_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_application_id_fkey FOREIGN KEY (application_id) REFERENCES public.applications(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5095 (class 2606 OID 16895)
+-- Name: notifications notifications_recipient_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_recipient_user_id_fkey FOREIGN KEY (recipient_user_id) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5087 (class 2606 OID 16870)
+-- Name: offer_templates offer_templates_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_templates
+    ADD CONSTRAINT offer_templates_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5088 (class 2606 OID 16860)
+-- Name: offer_templates offer_templates_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_templates
+    ADD CONSTRAINT offer_templates_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5089 (class 2606 OID 16865)
+-- Name: offer_templates offer_templates_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_templates
+    ADD CONSTRAINT offer_templates_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5090 (class 2606 OID 16875)
+-- Name: offers offers_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_application_id_fkey FOREIGN KEY (application_id) REFERENCES public.applications(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5091 (class 2606 OID 16890)
+-- Name: offers offers_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5092 (class 2606 OID 16885)
+-- Name: offers offers_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5093 (class 2606 OID 16880)
+-- Name: offers offers_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.offer_templates(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5096 (class 2606 OID 16910)
+-- Name: onboarding_tasks onboarding_tasks_assigned_to_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.onboarding_tasks
+    ADD CONSTRAINT onboarding_tasks_assigned_to_fkey FOREIGN KEY (assigned_to) REFERENCES public.users(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5097 (class 2606 OID 16905)
+-- Name: onboarding_tasks onboarding_tasks_offer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.onboarding_tasks
+    ADD CONSTRAINT onboarding_tasks_offer_id_fkey FOREIGN KEY (offer_id) REFERENCES public.offers(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5075 (class 2606 OID 16800)
+-- Name: resumes resumes_candidate_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.resumes
+    ADD CONSTRAINT resumes_candidate_profile_id_fkey FOREIGN KEY (candidate_profile_id) REFERENCES public.candidate_profiles(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5070 (class 2606 OID 16780)
+-- Name: users users_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) DEFERRABLE;
+
+
+--
+-- TOC entry 5071 (class 2606 OID 16775)
+-- Name: users users_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) DEFERRABLE;
+
+
+-- Completed on 2026-12-01 14:25:29
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict mmVuauBy9YngTL1MnaznvDi7qLqWzTg5FSRYR0axZf1LTj9GtyCf8rKhk7XQfe2
+
