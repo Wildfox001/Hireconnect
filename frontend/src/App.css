@@ -125,3 +125,35 @@ body {
   font-size: 14px;
   border-left: 4px solid #dc2626;
 }
+/* Mobile Responsive Design (6 Dec Update) */
+@media (max-width: 768px) {
+  .navbar {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+
+  .nav-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .nav-links button {
+    margin-left: 0;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+
+  .filter-bar {
+    flex-direction: column;
+  }
+
+  .job-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+}
+
