@@ -11,4 +11,4 @@
 5. **Application Status Tracking:** Dedicated `My Applications` tab tracking real-time status (`Applied`, `Under Review`).
 6. **Candidate Profile Management:** Editable profile section for updating name, email, skills, and resume/portfolio links.
 7. **Authentication UI & Validation:** Login and Registration forms with client-side input validation and error alerts.
-8. **Responsive Design:** Mobile-friendly layout using CSS media queries.
+8. **Responsive Design:** Mobile-friendly layout using CSS media queries
