@@ -152,8 +152,8 @@ body {
 
   .job-card {
     flex-direction: column;
-    align-items: flex-start;
-    
+    align-items: ;
+    gap: 15px;
   }
 }
 
