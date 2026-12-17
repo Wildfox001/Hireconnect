@@ -1,15 +1,23 @@
-const path = require('path');
-const mysql = require('mysql2/promise');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'smart_ats',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
+const { Pool } = require("pg");
+require("dotenv").config();
+
+const pool = new Pool({
+    user: process.env.DB_USER,
+    host: process.env.DB_HOST,
+    database: process.env.DB_NAME,
+    password: process.env.DB_PASSWORD,
+    port: process.env.DB_PORT,
+});
+
+// Log when a new connection is established
+pool.on("connect", () => {
+    console.log("Connected to PostgreSQL");
+});
+
+// Handle unexpected database errors
+pool.on("error", (err) => {
+    console.error("Unexpected PostgreSQL error:", err.message);
 });
 
 module.exports = pool;

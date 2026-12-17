@@ -1,0 +1,36 @@
+
+const express = require("express");
+const router = express.Router();
+
+const authenticateToken = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
+const validateEmail = require("../middleware/emailMiddleware");
+
+const {
+    getAllUsers,
+    updateUserStatus,
+    getAllCompanies
+} = require("../controllers/adminController");
+
+const {
+    createHrInvitation,
+    getHrInvitations,
+    revokeHrInvitation
+} = require("../controllers/hrInvitationController");
+
+// All routes below require an authenticated Admin
+router.use(authenticateToken, authorizeRoles("admin"));
+
+// Get all users
+router.get("/users", getAllUsers);
+router.get("/companies", getAllCompanies);
+router.get("/hr-invitations", getHrInvitations);
+
+// Update user status
+router.patch("/users/:id/status", updateUserStatus);
+
+// HR invitation management
+router.post("/hr-invitations", validateEmail, createHrInvitation);
+router.patch("/hr-invitations/:id/revoke", revokeHrInvitation);
+
+module.exports = router;
