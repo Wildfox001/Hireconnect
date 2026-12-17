@@ -10,6 +10,12 @@ const pool = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const hrRoutes = require("./routes/hrRoutes");
+const jobsRoutes = require("./routes/job.routes");
+const applicationsRoutes = require("./routes/application.routes");
+const resumesRoutes = require("./routes/resume.routes");
+const analyticsRoutes = require("./routes/analytics.routes");
+const interviewRoutes = require("./routes/interview.routes");
+const offerRoutes = require("./routes/offer.routes");
 const validateRequest = require("./middleware/validateRequest");
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
@@ -38,6 +44,12 @@ app.use("/api/admin", adminRoutes);
 
 app.use("/api/hr", hrRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/jobs", jobsRoutes);
+app.use("/api/applications", applicationsRoutes);
+app.use("/api/resumes", resumesRoutes);
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/interviews", interviewRoutes);
+app.use("/api/offers", offerRoutes);
 
 app.get("/", (req, res) => {
     res.json({
@@ -60,6 +72,15 @@ app.get("/api/health/db", async (req, res) => {
         res.status(500).json({
             message: "Database connection failed"
         });
+    }
+});
+
+app.get("/api/health", async (req, res) => {
+    try {
+        await pool.query("SELECT 1");
+        return res.json({ status: "ok", database: "connected" });
+    } catch (error) {
+        return res.status(503).json({ status: "error", database: "disconnected" });
     }
 });
 
@@ -87,7 +108,7 @@ const startServer = async () => {
         });
     } catch (error) {
         console.error("Unable to connect to PostgreSQL:", error.message);
-        process.exit(1);
+        process.exitCode = 1;
     }
 };
 
@@ -115,4 +136,6 @@ const shutdown = async (signal) => {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-startServer();
+if (require.main === module) startServer();
+
+module.exports = { app, startServer };

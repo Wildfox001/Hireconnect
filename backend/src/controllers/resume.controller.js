@@ -1,157 +1,136 @@
 const path = require('path');
 const fs = require('fs');
-const db = require('../config/db');
+const pool = require('../config/db');
+
+async function removeUploadedFile(filePath) {
+  if (filePath && fs.existsSync(filePath)) await fs.promises.unlink(filePath).catch(() => {});
+}
 
 exports.uploadResume = async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No resume file provided.' });
-    }
-
+    if (!req.file) return res.status(400).json({ error: 'No resume file provided.' });
     const rawCandidateId = req.user.role === 'candidate' ? req.user.id : req.body?.candidate_id;
     const candidateId = Number(rawCandidateId);
-    const rawApplicationId = req.body?.application_id;
-    const applicationId = rawApplicationId ? Number(rawApplicationId) : null;
-
-    if (!rawCandidateId || !Number.isInteger(candidateId) || candidateId <= 0) {
-      fs.unlinkSync(req.file.path);
-      return res.status(400).json({ error: 'A valid positive integer candidate_id is required.' });
+    const applicationId = req.body?.application_id ? Number(req.body.application_id) : null;
+    if (!Number.isSafeInteger(candidateId) || candidateId <= 0 || (applicationId !== null && (!Number.isSafeInteger(applicationId) || applicationId <= 0))) {
+      await removeUploadedFile(req.file.path);
+      return res.status(400).json({ error: 'A valid candidate and application are required.' });
     }
-    if (rawApplicationId && (!Number.isInteger(applicationId) || applicationId <= 0)) {
-      fs.unlinkSync(req.file.path);
-      return res.status(400).json({ error: 'Invalid application_id.' });
-    }
-
-    const [users] = await db.execute('SELECT id FROM users WHERE id = ?', [candidateId]);
-    if (users.length === 0) {
-      fs.unlinkSync(req.file.path);
-      return res.status(404).json({ error: 'Candidate user not found.' });
-    }
-
-    if (applicationId !== null) {
-      const [apps] = await db.execute('SELECT id, candidate_id FROM applications WHERE id = ?', [applicationId]);
-      if (apps.length === 0) {
-        fs.unlinkSync(req.file.path);
-        return res.status(404).json({ error: 'Application not found.' });
-      }
-      if (Number(apps[0].candidate_id) !== candidateId) {
-        fs.unlinkSync(req.file.path);
-        return res.status(400).json({ error: 'Application does not belong to the specified candidate.' });
-      }
-    }
-
-    const { originalname, filename, path: filePath, mimetype, size } = req.file;
-
-    const [result] = await db.execute(
-      `INSERT INTO resumes 
-       (candidate_id, application_id, original_filename, stored_filename, file_path, mime_type, file_size_bytes)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [candidateId, applicationId, originalname, filename, filePath, mimetype, size]
+    const profile = await pool.query(
+      `SELECT cp.id, cp.user_id FROM candidate_profiles cp
+       JOIN users u ON u.id=cp.user_id JOIN roles r ON r.id=u.role_id
+       WHERE cp.user_id=$1 AND r.role_name='candidate'`, [candidateId]
     );
-
+    if (!profile.rowCount) {
+      await removeUploadedFile(req.file.path);
+      return res.status(404).json({ error: 'Candidate account not found.' });
+    }
+    if (applicationId !== null) {
+      const application = await pool.query(
+        `SELECT a.id FROM applications a JOIN jobs j ON j.id=a.job_id
+         WHERE a.id=$1 AND a.candidate_profile_id=$2 AND ($3 <> 'hr' OR j.company_id=$4)`,
+        [applicationId, profile.rows[0].id, req.user.role, req.user.companyId]
+      );
+      if (!application.rowCount) {
+        await removeUploadedFile(req.file.path);
+        return res.status(403).json({ error: 'Application does not belong to this candidate or company.' });
+      }
+    }
+    const saved = await pool.query(
+      `INSERT INTO resumes (candidate_profile_id, file_name, storage_path, mime_type, file_size)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id, candidate_profile_id, file_name, mime_type, file_size, uploaded_at`,
+      [profile.rows[0].id, req.file.originalname, req.file.path, req.file.mimetype, req.file.size]
+    );
     return res.status(201).json({
       message: 'Resume uploaded successfully.',
-      resume: {
-        id: result.insertId,
-        candidate_id: candidateId,
-        application_id: applicationId,
-        original_filename: originalname,
-        mime_type: mimetype,
-        file_size_bytes: size,
-      },
+      resume: { ...saved.rows[0], candidate_id: candidateId, application_id: applicationId, original_filename: saved.rows[0].file_name },
     });
   } catch (error) {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    await removeUploadedFile(req.file?.path);
     console.error('Resume upload error:', error);
     return res.status(500).json({ error: 'Failed to save resume metadata.' });
   }
 };
 
-exports.downloadResume = async (req, res) => {
-  try {
-    const [rows] = await db.execute('SELECT * FROM resumes WHERE id = ?', [req.params.id]);
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Resume not found.' });
-    }
-
-    const resume = rows[0];
-
-    // Candidates can only access their own resumes; Admin and HR can access any
-    if (req.user.role === 'candidate' && Number(req.user.id) !== Number(resume.candidate_id)) {
-      return res.status(403).json({ error: 'Forbidden: you cannot access another candidate’s resume.' });
-    }
-
-    const resolvedPath = path.resolve(resume.file_path);
-    if (!fs.existsSync(resolvedPath)) {
-      return res.status(404).json({ error: 'Resume file missing on server.' });
-    }
-
-    res.setHeader('Content-Type', resume.mime_type);
-    res.setHeader('Content-Disposition', `attachment; filename="${path.basename(resume.original_filename)}"`);
-    fs.createReadStream(resolvedPath).pipe(res);
-  } catch (error) {
-    console.error('Resume download error:', error);
-    return res.status(500).json({ error: 'Failed to retrieve resume.' });
-  }
-};
-
 exports.listResumes = async (req, res) => {
   try {
-    const isCandidate = req.user.role === 'candidate';
-    const whereClause = isCandidate ? 'WHERE r.candidate_id = ?' : '';
-    const params = isCandidate ? [Number(req.user.id)] : [];
-
-    const [rows] = await db.execute(
-      `SELECT
-         r.id,
-         r.candidate_id,
-         r.application_id,
-         r.original_filename,
-         r.mime_type,
-         r.file_size_bytes,
-         r.uploaded_at,
-         u.name AS candidate_name,
-         u.email AS candidate_email,
-         j.title AS job_title
-       FROM resumes r
-       INNER JOIN users u ON u.id = r.candidate_id
-       LEFT JOIN applications a ON a.id = r.application_id
-       LEFT JOIN jobs j ON j.id = a.job_id
-       ${whereClause}
-       ORDER BY r.uploaded_at DESC, r.id DESC`,
-      params
+    const values = [];
+    let where = '';
+    if (req.user.role === 'candidate') {
+      values.push(req.user.id);
+      where = 'WHERE cp.user_id=$1';
+    } else if (req.user.role === 'hr') {
+      values.push(req.user.companyId);
+      where = 'WHERE EXISTS (SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.candidate_profile_id=r.candidate_profile_id AND j.company_id=$1)';
+    }
+    const result = await pool.query(
+      `SELECT r.id, cp.user_id AS candidate_id, NULL::bigint AS application_id,
+              r.file_name AS original_filename, r.mime_type, r.file_size AS file_size_bytes,
+              r.uploaded_at, u.full_name AS candidate_name, u.email AS candidate_email,
+              (SELECT j.job_title FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.resume_id=r.id ORDER BY a.applied_at DESC LIMIT 1) AS job_title
+       FROM resumes r JOIN candidate_profiles cp ON cp.id=r.candidate_profile_id
+       JOIN users u ON u.id=cp.user_id ${where}
+       ORDER BY r.uploaded_at DESC, r.id DESC`, values
     );
-
-    return res.json({ resumes: rows });
+    return res.json({ resumes: result.rows });
   } catch (error) {
     console.error('Resume list error:', error);
     return res.status(500).json({ error: 'Failed to list resumes.' });
   }
 };
 
+async function findResumeForUser(id, user) {
+  const result = await pool.query(
+    `SELECT r.*, cp.user_id AS candidate_id FROM resumes r
+     JOIN candidate_profiles cp ON cp.id=r.candidate_profile_id WHERE r.id=$1`, [id]
+  );
+  if (!result.rowCount) return null;
+  const resume = result.rows[0];
+  if (user.role === 'candidate' && Number(resume.candidate_id) !== Number(user.id)) return false;
+  if (user.role === 'hr') {
+    const access = await pool.query(
+      `SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id
+       WHERE a.candidate_profile_id=$1 AND j.company_id=$2 LIMIT 1`, [resume.candidate_profile_id, user.companyId]
+    );
+    if (!access.rowCount) return false;
+  }
+  return resume;
+}
+
+exports.downloadResume = async (req, res) => {
+  try {
+    const resume = await findResumeForUser(Number(req.params.id), req.user);
+    if (resume === false) return res.status(403).json({ error: 'You cannot access this resume.' });
+    if (!resume) return res.status(404).json({ error: 'Resume not found.' });
+    const resolvedPath = path.resolve(resume.storage_path);
+    if (!fs.existsSync(resolvedPath)) return res.status(404).json({ error: 'Resume file missing on server.' });
+    return res.download(resolvedPath, path.basename(resume.file_name));
+  } catch (error) {
+    console.error('Resume download error:', error);
+    return res.status(500).json({ error: 'Failed to retrieve resume.' });
+  }
+};
+
 exports.deleteResume = async (req, res) => {
   try {
-    const resumeId = Number(req.params.id);
-    if (!Number.isInteger(resumeId) || resumeId <= 0) {
-      return res.status(400).json({ error: 'Invalid resume ID.' });
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid resume ID.' });
+    const resume = await findResumeForUser(id, req.user);
+    if (resume === false) return res.status(403).json({ error: 'You cannot delete this resume.' });
+    if (!resume) return res.status(404).json({ error: 'Resume not found.' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE applications SET resume_id=NULL WHERE resume_id=$1', [id]);
+      await client.query('DELETE FROM resumes WHERE id=$1', [id]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
-
-    const [rows] = await db.execute('SELECT * FROM resumes WHERE id = ?', [resumeId]);
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Resume not found.' });
-    }
-
-    const resume = rows[0];
-    if (req.user.role === 'candidate' && Number(req.user.id) !== Number(resume.candidate_id)) {
-      return res.status(403).json({ error: 'Forbidden: you cannot delete another candidate’s resume.' });
-    }
-
-    await db.execute('DELETE FROM resumes WHERE id = ?', [resumeId]);
-    const resolvedPath = path.resolve(resume.file_path);
-    if (fs.existsSync(resolvedPath)) {
-      fs.unlinkSync(resolvedPath);
-    }
-
+    await removeUploadedFile(resume.storage_path);
     return res.json({ message: 'Resume deleted.' });
   } catch (error) {
     console.error('Resume delete error:', error);

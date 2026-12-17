@@ -9,7 +9,8 @@ const validateEmail = require("../middleware/emailMiddleware");
 const {
     getAllUsers,
     updateUserStatus,
-    getAllCompanies
+    getAllCompanies,
+    createCompany
 } = require("../controllers/adminController");
 
 const {
@@ -24,6 +25,7 @@ router.use(authenticateToken, authorizeRoles("admin"));
 // Get all users
 router.get("/users", getAllUsers);
 router.get("/companies", getAllCompanies);
+router.post("/companies", createCompany);
 router.get("/hr-invitations", getHrInvitations);
 
 // Update user status

@@ -1,9 +1,9 @@
 # HireConnect database documentation
 
-The database consists of the 16 tables in `hireconnect _schema.sql` plus the
-`hr_invitations` table created by `database/002_hr_invitations.sql`.
-`database/003_auth_integrity.sql` adds indexes and trigger-based integrity
-rules; it does not create tables or change existing data.
+The database is PostgreSQL only. The full base schema is in
+`database/migrations/001_initial_schema.sql`; migrations 002–004 create the HR
+invitation workflow, authentication integrity rules, and application fields
+used by the web client. Apply them with `npm run db:migrate` from `backend`.
 
 ## Tables and relationships
 
@@ -48,17 +48,21 @@ nullable approval/creator foreign keys used by offer records.
 
 ## Migration order
 
-Apply migrations in this order after the base schema:
+The runner applies these files in numeric order and records applied filenames
+in `schema_migrations`:
 
-1. `docs/hireconnect _schema.sql`
-2. `database/002_hr_invitations.sql`
-3. `database/003_auth_integrity.sql`
+1. `database/migrations/001_initial_schema.sql`
+2. `database/migrations/002_hr_invitations.sql`
+3. `database/migrations/003_auth_integrity.sql`
+4. `database/migrations/004_ats_workflows.sql`
 
-Run migrations with a PostgreSQL migration tool or an audited SQL session. Do
-not run them against production without a backup and a review of existing
-duplicate emails or pending invitations. Migration 003 is idempotent for its
-indexes, functions and triggers, but migrations should still be tracked by the
-team’s normal deployment process.
+Migration 001 is the normalized PostgreSQL schema dump committed by the
+database-auth branch. It strips machine-specific owner and psql-only directives.
+Migration 004 adds the department, application notes, offer state and hire date
+used by the API, allows applications without a resume, and seeds the role names.
+The migration runner uses transactions and skips files already recorded as
+applied. For an existing database created manually, migrate a fresh database
+first or reconcile its schema before running this sequence.
 
 Existing foreign keys use PostgreSQL `NO ACTION` unless explicitly stated.
 HR invitation company and inviter references use `ON DELETE RESTRICT` to

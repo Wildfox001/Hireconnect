@@ -4,10 +4,14 @@ const router = express.Router();
 
 const {
     register,
-    login
+    login,
+    listCandidates,
+    getCandidateProfile,
+    updateCandidateProfile
 } = require("../controllers/authController");
 
 const authenticateToken = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
 
 const {
     acceptHrInvitation
@@ -30,6 +34,10 @@ router.get("/me", authenticateToken, (req, res) => {
         user: req.user
     });
 });
+
+router.get("/candidates", authenticateToken, authorizeRoles("hr", "admin"), listCandidates);
+router.get("/profile", authenticateToken, authorizeRoles("candidate"), getCandidateProfile);
+router.patch("/profile", authenticateToken, authorizeRoles("candidate"), updateCandidateProfile);
 
 router.post("/accept-hr-invitation", authLimiter, validatePassword, acceptHrInvitation);
 

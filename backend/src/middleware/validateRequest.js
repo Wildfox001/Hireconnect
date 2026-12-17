@@ -1,5 +1,8 @@
 
 const validateRequest = (req, res, next) => {
+    // Resume uploads use multipart/form-data and are validated by Multer.
+    if (req.is("multipart/form-data")) return next();
+
     if (!req.is("application/json")) {
         return res.status(415).json({
             success: false,

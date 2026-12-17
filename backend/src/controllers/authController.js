@@ -114,11 +114,10 @@ const register = async (req, res) => {
         await client.query("BEGIN");
 
         // 9. Insert candidate into users table
-        // status and email_verified use database defaults
         const userResult = await client.query(
             `INSERT INTO users
-                (role_id, full_name, email, password_hash)
-             VALUES ($1, $2, $3, $4)
+                (role_id, full_name, email, password_hash, status)
+             VALUES ($1, $2, $3, $4, 'active')
              RETURNING
                 id, full_name, email, role_id,
                 status, email_verified, created_at`,
@@ -298,6 +297,7 @@ const login = async (req, res) => {
             token,
             user: {
                 id: user.id,
+                name: user.full_name,
                 full_name: user.full_name,
                 email: user.email,
                 role: user.role_name,
@@ -317,6 +317,80 @@ const login = async (req, res) => {
     }
 };
 
+const listCandidates = async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT u.id, u.full_name AS name, u.email, u.status,
+                    cp.skills, cp.education, cp.experience_years, cp.current_location
+             FROM users u
+             JOIN roles r ON r.id=u.role_id
+             JOIN candidate_profiles cp ON cp.user_id=u.id
+             WHERE r.role_name='candidate'
+               AND ($1::text <> 'hr' OR EXISTS (
+                    SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id
+                    WHERE a.candidate_profile_id=cp.id AND j.company_id=$2
+               ))
+             ORDER BY u.created_at DESC`,
+            [req.user.role, req.user.companyId]
+        );
+        return res.json({ candidates: result.rows });
+    } catch (error) {
+        console.error('List candidates error:', error);
+        return res.status(500).json({ error: 'Failed to load candidates.' });
+    }
+};
+
+const getCandidateProfile = async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT u.full_name AS name, u.email, cp.education, cp.skills,
+                    cp.experience_years, cp.current_location, cp.portfolio_url, cp.linkedin_url
+             FROM candidate_profiles cp JOIN users u ON u.id=cp.user_id
+             WHERE cp.user_id=$1`, [req.user.id]
+        );
+        if (!result.rowCount) return res.status(404).json({ error: 'Candidate profile not found.' });
+        return res.json({ profile: result.rows[0] });
+    } catch (error) {
+        console.error('Get candidate profile error:', error);
+        return res.status(500).json({ error: 'Failed to load candidate profile.' });
+    }
+};
+
+const updateCandidateProfile = async (req, res) => {
+    const fullName = String(req.body?.name || '').trim();
+    const experience = req.body?.experience_years === '' || req.body?.experience_years == null
+        ? null : Number(req.body.experience_years);
+    if (!fullName || fullName.length > 150 || (experience !== null && (!Number.isFinite(experience) || experience < 0 || experience > 80))) {
+        return res.status(400).json({ error: 'Enter a valid name and a non-negative experience value.' });
+    }
+    try {
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+            await client.query('UPDATE users SET full_name=$1, updated_at=NOW() WHERE id=$2', [fullName, req.user.id]);
+            const result = await client.query(
+                `UPDATE candidate_profiles SET education=$1, skills=$2, experience_years=$3,
+                 current_location=$4, portfolio_url=$5, linkedin_url=$6, updated_at=NOW()
+                 WHERE user_id=$7
+                 RETURNING education, skills, experience_years, current_location, portfolio_url, linkedin_url`,
+                [req.body.education || null, req.body.skills || null, experience,
+                 req.body.current_location || null, req.body.portfolio_url || null,
+                 req.body.linkedin_url || null, req.user.id]
+            );
+            await client.query('COMMIT');
+            return res.json({ profile: { name: fullName, email: req.user.email, ...result.rows[0] } });
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
+    } catch (error) {
+        console.error('Update candidate profile error:', error);
+        return res.status(500).json({ error: 'Failed to save candidate profile.' });
+    }
+};
+
 
 // ==========================================
 // EXPORT CONTROLLERS
@@ -324,5 +398,8 @@ const login = async (req, res) => {
 
 module.exports = {
     register,
-    login
+    login,
+    listCandidates,
+    getCandidateProfile,
+    updateCandidateProfile
 };

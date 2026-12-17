@@ -67,6 +67,25 @@ const getAllCompanies = async (req, res) => {
     }
 };
 
+const createCompany = async (req, res) => {
+    const companyName = String(req.body?.company_name || '').trim();
+    if (!companyName || companyName.length > 150) {
+        return res.status(400).json({ success: false, message: 'Company name is required (maximum 150 characters).' });
+    }
+    try {
+        const result = await pool.query(
+            `INSERT INTO companies (company_name, email, website, description)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id, company_name, email, website`,
+            [companyName, req.body.email || null, req.body.website || null, req.body.description || null]
+        );
+        return res.status(201).json({ success: true, company: result.rows[0] });
+    } catch (error) {
+        console.error('Create company error:', error);
+        return res.status(500).json({ success: false, message: 'Unable to create company' });
+    }
+};
+
 // ==========================================
 // UPDATE USER ACCOUNT STATUS
 // ==========================================
@@ -149,5 +168,6 @@ const updateUserStatus = async (req, res) => {
 module.exports = {
     getAllUsers,
     updateUserStatus,
-    getAllCompanies
+    getAllCompanies,
+    createCompany
 };

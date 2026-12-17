@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { loginUser, registerUser } from '../services/api';
+import { acceptHrInvitation, loginUser, registerUser } from '../services/api';
 
 const inputStyle = {
   width: '100%',
@@ -13,24 +13,38 @@ const inputStyle = {
 };
 
 const AuthScreen = ({ health, onAuthenticated }) => {
-  const [mode, setMode] = useState('login');
+  const invitationToken = new URLSearchParams(window.location.search).get('token') || '';
+  const [mode, setMode] = useState(window.location.pathname === '/hr-setup' ? 'invitation' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('candidate');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setSubmitting(true);
     try {
-      const result =
-        mode === 'login'
-          ? await loginUser({ email, password })
-          : await registerUser({ name, email, password, role });
-      onAuthenticated(result.token, result.user);
+      if (mode === 'invitation') {
+        if (!invitationToken) throw new Error('This invitation link is missing its token. Ask an admin for a new link.');
+        const result = await acceptHrInvitation({ token: invitationToken, fullName: name, password });
+        setEmail(result.user?.email || '');
+        setName('');
+        setPassword('');
+        setMode('login');
+        setSuccess('Invitation accepted. Sign in with your new HR account.');
+      } else if (mode === 'register') {
+        await registerUser({ name, email, password });
+        setMode('login');
+        setPassword('');
+        setSuccess('Account created. Sign in with your new account.');
+      } else {
+        const result = await loginUser({ email, password });
+        onAuthenticated(result.token, { ...result.user, name: result.user.name || result.user.full_name });
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -44,17 +58,17 @@ const AuthScreen = ({ health, onAuthenticated }) => {
         <div style={{ marginBottom: '1.5rem' }}>
           <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Smart Recruitment &amp; ATS</h1>
           <p style={{ margin: '0.35rem 0 0', color: '#9ca3af', fontSize: '0.88rem' }}>
-            {mode === 'login' ? 'Sign in to your account' : 'Create your ATS account'} &middot; DB:{' '}
+            {mode === 'invitation' ? 'Accept your HR invitation' : mode === 'login' ? 'Sign in to your account' : 'Create your ATS account'} &middot; DB:{' '}
             <strong style={{ color: health.database === 'connected' ? '#34d399' : '#f87171' }}>
               {health.database}
             </strong>
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', background: '#030712', padding: '0.3rem', borderRadius: '8px' }}>
+        {mode !== 'invitation' && <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', background: '#030712', padding: '0.3rem', borderRadius: '8px' }}>
           <button
             type="button"
-            onClick={() => { setMode('login'); setError(''); }}
+            onClick={() => { setMode('login'); setError(''); setSuccess(''); }}
             style={{
               flex: 1,
               padding: '0.5rem',
@@ -70,7 +84,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
           </button>
           <button
             type="button"
-            onClick={() => { setMode('register'); setError(''); }}
+            onClick={() => { setMode('register'); setError(''); setSuccess(''); }}
             style={{
               flex: 1,
               padding: '0.5rem',
@@ -84,10 +98,10 @@ const AuthScreen = ({ health, onAuthenticated }) => {
           >
             Create Account
           </button>
-        </div>
+        </div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          {mode === 'register' && (
+          {(mode === 'register' || mode === 'invitation') && (
             <div>
               <label htmlFor="auth-name" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
                 Full Name
@@ -104,7 +118,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
             </div>
           )}
 
-          <div>
+          {mode !== 'invitation' && <div>
             <label htmlFor="auth-email" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
               Email Address
             </label>
@@ -117,7 +131,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
               placeholder="you@company.com"
               style={inputStyle}
             />
-          </div>
+          </div>}
 
           <div>
             <label htmlFor="auth-password" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
@@ -127,32 +141,15 @@ const AuthScreen = ({ health, onAuthenticated }) => {
               id="auth-password"
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="8+ characters with uppercase, lowercase, and a number"
               style={inputStyle}
             />
           </div>
 
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="auth-role" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
-                Account Role
-              </label>
-              <select
-                id="auth-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                style={inputStyle}
-              >
-                <option value="candidate">Candidate (Apply for jobs &amp; upload resumes)</option>
-                <option value="hr">HR / Recruiter (Manage jobs, pipeline &amp; analytics)</option>
-                <option value="admin">Admin (Full access)</option>
-              </select>
-            </div>
-          )}
-
+          {success && <p role="status" style={{ margin: 0, color: '#34d399', fontSize: '0.9rem' }}>{success}</p>}
           {error && (
             <p style={{ margin: 0, color: '#f87171', fontSize: '0.9rem' }}>{error}</p>
           )}
@@ -177,7 +174,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
               ? 'Please wait...'
               : mode === 'login'
                 ? 'Sign In'
-                : 'Create Account'}
+                : mode === 'invitation' ? 'Accept invitation' : 'Create Account'}
           </button>
         </form>
       </div>

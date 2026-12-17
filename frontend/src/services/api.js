@@ -4,7 +4,7 @@ async function requestJson(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, options);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status}).`);
+    throw new Error(data.error || data.message || `Request failed (${res.status}).`);
   }
   return data;
 }
@@ -152,6 +152,110 @@ export function deleteResume(id, token) {
   return requestJson(`/api/resumes/${id}`, {
     method: 'DELETE',
     headers: authHeaders(token),
+  });
+}
+
+export function adminListUsers(token) {
+  return requestJson('/api/admin/users', { headers: authHeaders(token) }).then((data) => data.users);
+}
+
+export function adminListCompanies(token) {
+  return requestJson('/api/admin/companies', { headers: authHeaders(token) }).then((data) => data.companies);
+}
+
+export function adminCreateCompany(payload, token) {
+  return requestJson('/api/admin/companies', {
+    method: 'POST',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.company);
+}
+
+export function adminCreateHrInvitation(payload, token) {
+  return requestJson('/api/admin/hr-invitations', {
+    method: 'POST',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.inviteUrl);
+}
+
+export function adminUpdateUserStatus(id, status, token) {
+  return requestJson(`/api/admin/users/${id}/status`, {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function acceptHrInvitation(payload) {
+  return requestJson('/api/auth/accept-hr-invitation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listInterviews(token) {
+  return requestJson('/api/interviews', { headers: authHeaders(token) }).then((data) => data.interviews);
+}
+
+export function scheduleInterview(payload, token) {
+  return requestJson('/api/interviews', {
+    method: 'POST',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.interview);
+}
+
+export function updateInterview(id, payload, token) {
+  return requestJson(`/api/interviews/${id}`, {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.interview);
+}
+
+export function listOffers(token) {
+  return requestJson('/api/offers', { headers: authHeaders(token) }).then((data) => data.offers);
+}
+
+export function issueOffer(payload, token) {
+  return requestJson('/api/offers', {
+    method: 'POST',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.offer);
+}
+
+export function respondToOfferRecord(id, decision, token) {
+  return requestJson(`/api/offers/${id}/response`, {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ decision }),
+  });
+}
+
+export function getCandidateProfile(token) {
+  return requestJson('/api/auth/profile', { headers: authHeaders(token) }).then((data) => data.profile);
+}
+
+export function saveCandidateProfile(payload, token) {
+  return requestJson('/api/auth/profile', {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  }).then((data) => data.profile);
+}
+
+export function adminListInvitations(token) {
+  return requestJson('/api/admin/hr-invitations', { headers: authHeaders(token) }).then((data) => data.invitations);
+}
+
+export function adminRevokeInvitation(id, token) {
+  return requestJson(`/api/admin/hr-invitations/${id}/revoke`, {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({}),
   });
 }
 

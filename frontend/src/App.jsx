@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import AuthScreen from './components/AuthScreen';
 import HiringAnalyticsDashboard from './components/HiringAnalyticsDashboard';
 import ResumeUpload from './components/ResumeUpload';
+import AdminWorkspace from './components/AdminWorkspace';
+import InterviewOfferWorkspace from './components/InterviewOfferWorkspace';
+import CandidateProfile from './components/CandidateProfile';
 import {
   applyToJob,
   createJob,
@@ -54,6 +57,8 @@ const App = () => {
   const [candidates, setCandidates] = useState([]);
   const [banner, setBanner] = useState({ type: '', message: '' });
   const [analyticsRefresh, setAnalyticsRefresh] = useState(0);
+  const [jobSearch, setJobSearch] = useState('');
+  const [jobLocation, setJobLocation] = useState('All');
 
   // HR Job creation form
   const [jobForm, setJobForm] = useState({
@@ -76,6 +81,11 @@ const App = () => {
   const [applyResumeChoice, setApplyResumeChoice] = useState({});
 
   const isStaff = user && (user.role === 'hr' || user.role === 'admin');
+  const candidateJobs = jobs.filter((job) => {
+    const query = jobSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${job.title} ${job.department} ${job.description || ''}`.toLowerCase().includes(query);
+    return matchesSearch && (jobLocation === 'All' || job.location === jobLocation);
+  });
 
   const notify = (type, message) => {
     setBanner({ type, message });
@@ -98,7 +108,7 @@ const App = () => {
     fetchCurrentUser(token)
       .then(({ user: currentUser }) => {
         setUser(currentUser);
-        setActiveTab(currentUser.role === 'candidate' ? 'jobs' : 'analytics');
+        setActiveTab(currentUser.role === 'candidate' ? 'jobs' : currentUser.role === 'admin' ? 'admin' : 'analytics');
       })
       .catch(() => {
         localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -142,7 +152,7 @@ const App = () => {
     localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
     setToken(newToken);
     setUser(newUser);
-    setActiveTab(newUser.role === 'candidate' ? 'jobs' : 'analytics');
+    setActiveTab(newUser.role === 'candidate' ? 'jobs' : newUser.role === 'admin' ? 'admin' : 'analytics');
     setBanner({ type: '', message: '' });
   };
 
@@ -266,14 +276,18 @@ const App = () => {
 
   const tabs = isStaff
     ? [
+        ...(user.role === 'admin' ? [{ id: 'admin', label: 'Admin Console' }] : []),
         { id: 'analytics', label: 'Hiring Analytics' },
         { id: 'jobs', label: `Jobs (${jobs.length})` },
         { id: 'pipeline', label: `Candidate Pipeline (${applications.length})` },
+        { id: 'interviews', label: 'Interviews & Offers' },
         { id: 'resumes', label: `Resume Vault (${resumes.length})` },
       ]
     : [
         { id: 'jobs', label: `Open Jobs (${jobs.length})` },
         { id: 'applications', label: `My Applications (${applications.length})` },
+        { id: 'interviews', label: 'Interviews & Offers' },
+        { id: 'profile', label: 'Profile' },
         { id: 'resumes', label: `My Resumes (${resumes.length})` },
       ];
 
@@ -359,6 +373,12 @@ const App = () => {
       {isStaff && activeTab === 'analytics' && (
         <HiringAnalyticsDashboard token={token} refreshTrigger={analyticsRefresh} />
       )}
+
+      {user.role === 'admin' && activeTab === 'admin' && <AdminWorkspace token={token} />}
+
+      {activeTab === 'interviews' && <InterviewOfferWorkspace token={token} role={user.role} />}
+
+      {user.role === 'candidate' && activeTab === 'profile' && <CandidateProfile token={token} />}
 
       {/* HR / ADMIN: JOBS MANAGEMENT */}
       {isStaff && activeTab === 'jobs' && (
@@ -551,12 +571,19 @@ const App = () => {
       {/* CANDIDATE: OPEN JOBS BOARD */}
       {!isStaff && activeTab === 'jobs' && (
         <div style={cardStyle}>
-          <h2 style={{ marginTop: 0 }}>Open Positions ({jobs.length})</h2>
-          {jobs.length === 0 ? (
+          <h2 style={{ marginTop: 0 }}>Open Positions ({candidateJobs.length})</h2>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <input aria-label="Search jobs" placeholder="Search jobs or departments" value={jobSearch} onChange={(e) => setJobSearch(e.target.value)} style={{ ...fieldStyle, flex: '1 1 240px' }} />
+            <select aria-label="Filter jobs by location" value={jobLocation} onChange={(e) => setJobLocation(e.target.value)} style={fieldStyle}>
+              <option value="All">All locations</option>
+              {[...new Set(jobs.map((job) => job.location).filter(Boolean))].map((location) => <option key={location} value={location}>{location}</option>)}
+            </select>
+          </div>
+          {candidateJobs.length === 0 ? (
             <p style={{ color: '#9ca3af' }}>No open jobs published right now. Check back soon.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {jobs.map((job) => (
+              {candidateJobs.map((job) => (
                 <div key={job.id} style={{ padding: '1rem', background: '#1f2937', borderRadius: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
                     <div>
