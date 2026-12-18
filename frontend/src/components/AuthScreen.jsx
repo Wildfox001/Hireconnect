@@ -15,6 +15,8 @@ const inputStyle = {
 const AuthScreen = ({ health, onAuthenticated }) => {
   const invitationToken = new URLSearchParams(window.location.search).get('token') || '';
   const [mode, setMode] = useState(window.location.pathname === '/hr-setup' ? 'invitation' : 'login');
+  const [role, setRole] = useState('candidate');
+  const [inviteLink, setInviteLink] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -30,9 +32,17 @@ const AuthScreen = ({ health, onAuthenticated }) => {
     setSuccess('');
     setSubmitting(true);
     try {
-      if (mode === 'invitation') {
-        if (!invitationToken) throw new Error('This invitation link is missing its token. Ask an admin for a new link.');
-        await acceptHrInvitation({ token: invitationToken, fullName: name, username, password });
+      if (mode === 'invitation' || (mode === 'register' && role === 'hr')) {
+        let token = invitationToken;
+        if (mode === 'register') {
+          const value = inviteLink.trim();
+          if (/^[a-f0-9]{64}$/i.test(value)) token = value;
+          else {
+            try { token = new URL(value).searchParams.get('token'); } catch { token = ''; }
+          }
+        }
+        if (!token) throw new Error('Enter a valid HR invitation link from your admin.');
+        await acceptHrInvitation({ token, fullName: name, username, email, password });
         setIdentifier(username);
         window.history.replaceState({}, '', '/');
         setName('');
@@ -40,7 +50,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
         setMode('login');
         setSuccess('Invitation accepted. Sign in with your new HR account.');
       } else if (mode === 'register') {
-        await registerUser({ name, email, username, password });
+        await registerUser({ name, email, username, password, role: 'candidate' });
         setIdentifier(username);
         setMode('login');
         setPassword('');
@@ -105,6 +115,19 @@ const AuthScreen = ({ health, onAuthenticated }) => {
         </div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          {(mode === 'register' || mode === 'invitation') && <div>
+            <label htmlFor="auth-role" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>Account role</label>
+            <select id="auth-role" value={mode === 'invitation' ? 'hr' : role} disabled={mode === 'invitation'} onChange={(e) => { setRole(e.target.value); setError(''); }} style={inputStyle}>
+              <option value="candidate">Candidate</option>
+              <option value="hr">HR</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>}
+
+          {mode === 'register' && role === 'admin' ? <div>
+            <p>Admin accounts must be created by an existing admin in Admin Console.</p>
+            <button type="button" onClick={() => { setMode('login'); setError(''); }}>Sign in as admin</button>
+          </div> : <>
           {(mode === 'register' || mode === 'invitation') && (
             <div>
               <label htmlFor="auth-name" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
@@ -128,7 +151,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
             <small style={{ color: '#9ca3af' }}>3–30 letters, numbers or underscores.</small>
           </div>}
 
-          {mode === 'register' && <div>
+          {(mode === 'register' || mode === 'invitation') && <div>
             <label htmlFor="auth-email" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
               Email Address
             </label>
@@ -141,6 +164,11 @@ const AuthScreen = ({ health, onAuthenticated }) => {
               placeholder="you@company.com"
               style={inputStyle}
             />
+          </div>}
+
+          {mode === 'register' && role === 'hr' && <div>
+            <label htmlFor="auth-invite" style={{ display: 'block', marginBottom: '0.3rem', color: '#9ca3af' }}>HR invitation link</label>
+            <input id="auth-invite" required value={inviteLink} onChange={(e) => setInviteLink(e.target.value)} placeholder="Paste the link from your admin" style={inputStyle} />
           </div>}
 
           {mode === 'login' && <div>
@@ -191,6 +219,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
                 ? 'Sign In'
                 : mode === 'invitation' ? 'Accept invitation' : 'Create Account'}
           </button>
+          </>}
         </form>
         {mode === 'invitation' && <a href="/" style={{ display: 'inline-block', marginTop: 16 }}>Back to sign in</a>}
       </div>

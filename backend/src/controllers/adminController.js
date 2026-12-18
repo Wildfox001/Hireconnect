@@ -13,6 +13,11 @@ const createAdminUser = async (req, res) => {
         return res.status(400).json({ message: 'Enter a valid name, username, email and strong password.' });
     }
     try {
+        const invitation = await pool.query(
+            "SELECT 1 FROM hr_invitations WHERE LOWER(invited_email)=$1 AND status='pending' AND expires_at>NOW() LIMIT 1",
+            [email.trim().toLowerCase()]
+        );
+        if (invitation.rowCount) return res.status(409).json({ message: 'This email has a pending HR invitation.' });
         const hash = await bcrypt.hash(password, 12);
         const result = await pool.query(
             `INSERT INTO users (role_id, full_name, email, username, password_hash, status, email_verified)

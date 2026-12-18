@@ -127,7 +127,7 @@ const createHrInvitation = async (req, res) => {
 const bcrypt = require("bcrypt");
 
 const acceptHrInvitation = async (req, res) => {
-    const { token, fullName, password } = req.body;
+    const { token, fullName, email, password } = req.body;
     const username = normalizeUsername(req.body.username);
     if (!username) return res.status(400).json({ message: 'Username must contain 3 to 30 letters, numbers or underscores.' });
 
@@ -195,6 +195,11 @@ const acceptHrInvitation = async (req, res) => {
         }
 
         const invitation = invitationResult.rows[0];
+
+        if (typeof email !== 'string' || email.trim().toLowerCase() !== invitation.invited_email.toLowerCase()) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: 'Enter the email address that received this HR invitation.' });
+        }
 
         if (invitation.status !== "pending") {
             await client.query("ROLLBACK");

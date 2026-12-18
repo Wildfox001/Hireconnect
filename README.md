@@ -28,6 +28,10 @@ HireConnect is a recruitment app with candidate sign-up, job applications, resum
 Each role chooses a username when creating the account. Candidates enter it on
 Create Account, HR users enter it when accepting an invitation, and admins enter
 it during first admin setup or in the Admin Console's Create admin account form.
+Create Account includes a Candidate, HR and Admin role selector. HR users must
+enter the email that received their invitation. Admin creation requires an
+existing admin to sign in and use Admin Console. Each email can belong to only
+one account and role. A pending HR invitation reserves its email for HR setup.
 Sign in with a username or email. Existing users can choose a username under
 Account Settings after signing in with their email. Expired or used HR links
 require a new invitation from an admin.

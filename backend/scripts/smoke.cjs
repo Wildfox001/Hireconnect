@@ -40,7 +40,10 @@ async function main() {
   const company = (await call('create company', 'POST', '/api/admin/companies', { company_name: `Smoke Company ${runId}` }, admin, 201)).company;
   const invite = await call('invite HR', 'POST', '/api/admin/hr-invitations', { companyId: company.id, email: hrEmail }, admin, 201);
   const inviteToken = new URL(invite.inviteUrl).searchParams.get('token');
-  await call('accept HR invitation', 'POST', '/api/auth/accept-hr-invitation', { token: inviteToken, fullName: 'Smoke HR', username: `smoke_hr_${runId}`, password }, null, 201);
+  await call('deny candidate registration for invited email', 'POST', '/api/auth/register', { name: 'Smoke HR', username: `smoke_x_${runId}`, email: hrEmail, password, role: 'candidate' }, null, 409);
+  await call('deny public admin registration', 'POST', '/api/auth/register', { name: 'Smoke Admin', username: `smoke_x_${runId}`, email: `unused-${runId}@example.test`, password, role: 'admin' }, null, 403);
+  await call('deny mismatched invitation email', 'POST', '/api/auth/accept-hr-invitation', { token: inviteToken, fullName: 'Smoke HR', username: `smoke_hr_${runId}`, email: 'wrong@example.test', password }, null, 400);
+  await call('accept HR invitation', 'POST', '/api/auth/accept-hr-invitation', { token: inviteToken, fullName: 'Smoke HR', username: `smoke_hr_${runId}`, email: hrEmail, password }, null, 201);
   const hr = (await call('HR username login', 'POST', '/api/auth/login', { username: `smoke_hr_${runId}`, password })).token;
   await call('candidate registration', 'POST', '/api/auth/register', { name: 'Smoke Candidate', username: `smoke_can_${runId}`, email: candidateEmail, password }, null, 201);
   const candidate = (await call('candidate username login', 'POST', '/api/auth/login', { username: `smoke_can_${runId}`, password })).token;
@@ -74,7 +77,7 @@ async function main() {
   await call('candidate offers', 'GET', '/api/offers', null, candidate);
   const otherCompany = (await call('create second company', 'POST', '/api/admin/companies', { company_name: `Other Smoke ${runId}` }, admin, 201)).company;
   const otherInvite = await call('invite second HR', 'POST', '/api/admin/hr-invitations', { companyId: otherCompany.id, email: `other-hr-${runId}@example.test` }, admin, 201);
-  await call('accept second invitation', 'POST', '/api/auth/accept-hr-invitation', { token: new URL(otherInvite.inviteUrl).searchParams.get('token'), fullName: 'Other HR', username: `smoke_o_${runId}`, password }, null, 201);
+  await call('accept second invitation', 'POST', '/api/auth/accept-hr-invitation', { token: new URL(otherInvite.inviteUrl).searchParams.get('token'), fullName: 'Other HR', username: `smoke_o_${runId}`, email: `other-hr-${runId}@example.test`, password }, null, 201);
   const otherHr = (await call('second HR login', 'POST', '/api/auth/login', { email: `other-hr-${runId}@example.test`, password })).token;
   await call('deny cross-company job update', 'PATCH', `/api/jobs/${job.id}`, { status: 'closed' }, otherHr, 404);
   await call('deny cross-company application update', 'PATCH', `/api/applications/${application.id}`, { stage: 'Rejected' }, otherHr, 404);

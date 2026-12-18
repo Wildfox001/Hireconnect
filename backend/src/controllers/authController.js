@@ -16,11 +16,15 @@ const register = async (req, res) => {
             name: providedName,
             fullName: providedFullName,
             username: providedUsername,
+            role = 'candidate',
             email,
             password
         } = req.body;
 
         const name = providedName ?? providedFullName;
+        if (typeof role !== 'string' || role.toLowerCase() !== 'candidate') {
+            return res.status(403).json({ message: 'HR accounts require an invitation. Admin accounts must be created in Admin Console.' });
+        }
 
         // 1. Validate required fields
         if (!name || !email || !password) {
@@ -94,6 +98,11 @@ const register = async (req, res) => {
                 message: "Email already registered"
             });
         }
+        const invitation = await pool.query(
+            "SELECT 1 FROM hr_invitations WHERE LOWER(invited_email)=$1 AND status='pending' AND expires_at>NOW() LIMIT 1",
+            [normalizedEmail]
+        );
+        if (invitation.rowCount) return res.status(409).json({ message: 'This email has a pending HR invitation. Use the invitation to create the HR account.' });
 
         // 6. Find Candidate role automatically
         const roleResult = await pool.query(
