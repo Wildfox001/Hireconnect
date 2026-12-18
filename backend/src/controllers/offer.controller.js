@@ -74,9 +74,9 @@ exports.respondToOffer = async (req, res) => {
       return res.status(404).json({ error: 'An issued offer for this account was not found.' });
     }
     await client.query(
-      `UPDATE applications SET offer_status=$1,
-       status=CASE WHEN $1='accepted' THEN 'hired'::application_status ELSE 'rejected'::application_status END,
-       hired_at=CASE WHEN $1='accepted' THEN NOW() ELSE NULL END, updated_at=NOW()
+      `UPDATE applications SET offer_status=$1::text,
+       status=CASE WHEN $1::text='accepted' THEN 'hired'::application_status ELSE 'rejected'::application_status END,
+       hired_at=CASE WHEN $1::text='accepted' THEN NOW() ELSE NULL END, updated_at=NOW()
        WHERE id=$2`, [decision, result.rows[0].application_id]
     );
     await client.query('COMMIT');

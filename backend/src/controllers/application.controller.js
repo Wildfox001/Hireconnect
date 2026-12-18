@@ -8,10 +8,6 @@ const stageSql = `CASE a.status::text
   WHEN 'offered' THEN 'Offered' WHEN 'hired' THEN 'Selected'
   WHEN 'rejected' THEN 'Rejected' ELSE INITCAP(a.status::text) END`;
 
-function staffCompanyClause(user) {
-  return user.role === 'hr' ? 'AND j.company_id = $COMPANY' : '';
-}
-
 exports.listApplications = async (req, res) => {
   try {
     const conditions = [];
@@ -109,7 +105,7 @@ exports.updateApplication = async (req, res) => {
     const offerStatus = req.body?.offer_status !== undefined ? String(req.body.offer_status).toLowerCase() : row.offer_status;
     const notes = req.body?.notes !== undefined ? (String(req.body.notes).trim() || null) : row.notes;
     if (!stages.includes(stage) || !offers.includes(offerStatus)) return res.status(400).json({ error: 'Invalid pipeline stage or offer status.' });
-    const status = stage.toLowerCase();
+    const status = req.body?.stage === undefined ? row.status : stage.toLowerCase();
     const hiredAt = offerStatus === 'accepted' ? (row.hired_at || new Date()) : null;
     const result = await pool.query(
       `UPDATE applications SET status=$1::application_status, offer_status=$2, notes=$3,
@@ -120,10 +116,10 @@ exports.updateApplication = async (req, res) => {
     if (offerStatus !== 'none') {
       await pool.query(
         `INSERT INTO offers (application_id, created_by, issued_at, status)
-         VALUES ($1,$2,CASE WHEN $3 IN ('issued','accepted','declined') THEN NOW() ELSE NULL END,$3::offer_status)
+         VALUES ($1,$2,CASE WHEN $3::text IN ('issued','accepted','declined') THEN NOW() ELSE NULL END,($3::text)::offer_status)
          ON CONFLICT (application_id) DO UPDATE SET status=EXCLUDED.status,
            issued_at=COALESCE(offers.issued_at,EXCLUDED.issued_at),
-           responded_at=CASE WHEN $3 IN ('accepted','declined') THEN NOW() ELSE offers.responded_at END,
+           responded_at=CASE WHEN $3::text IN ('accepted','declined') THEN NOW() ELSE offers.responded_at END,
            updated_at=NOW()`,
         [id, req.user.id, offerStatus]
       );
@@ -162,9 +158,9 @@ exports.respondToOffer = async (req, res) => {
         return res.status(404).json({ error: 'An issued offer for this application was not found.' });
       }
       result = await client.query(
-        `UPDATE applications SET offer_status=$1,
-         status=CASE WHEN $1='accepted' THEN 'hired'::application_status ELSE 'rejected'::application_status END,
-         hired_at=CASE WHEN $1='accepted' THEN NOW() ELSE NULL END, updated_at=NOW()
+        `UPDATE applications SET offer_status=$1::text,
+         status=CASE WHEN $1::text='accepted' THEN 'hired'::application_status ELSE 'rejected'::application_status END,
+         hired_at=CASE WHEN $1::text='accepted' THEN NOW() ELSE NULL END, updated_at=NOW()
          WHERE id=$2 RETURNING id, job_id, status::text AS status, offer_status, applied_at, hired_at`,
         [decision, id]
       );

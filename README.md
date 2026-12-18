@@ -27,6 +27,9 @@ HireConnect is a recruitment app with candidate sign-up, job applications, resum
 
 Resume files are stored under `uploads/resumes` by default. The upload directory is ignored by Git and should be backed up separately if you need to retain files.
 
+The backend listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` when deploying
+in a container or another environment that needs external connections.
+
 ## Branch integration notes
 
 - Candidate job search, applications, and resume storage are API-backed. The earlier candidate branch was a demo with local-only data and fake authentication, so its flows were replaced with the shared PostgreSQL-backed workflows.
@@ -43,4 +46,5 @@ Resume files are stored under `uploads/resumes` by default. The upload directory
 - `docs/API_Documentations.md`: endpoint descriptions
 - `docs/Database.md`: schema relationships and migration notes
 
-Automated tests are not configured yet; the `backend` test script intentionally reports that limitation.
+The backend includes a live smoke script for a disposable local PostgreSQL test
+database. See [Testing_Report.md](docs/Testing_Report.md) for setup and coverage.

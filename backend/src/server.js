@@ -102,7 +102,7 @@ const startServer = async () => {
     try {
         await pool.query("SELECT 1");
 
-        server = app.listen(PORT, () => {
+        server = app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
             console.log(`HireConnect server running on port ${PORT}`);
             console.log("Database connection verified successfully");
         });

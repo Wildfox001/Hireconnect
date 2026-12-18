@@ -6,6 +6,7 @@ import AdminWorkspace from './components/AdminWorkspace';
 import InterviewOfferWorkspace from './components/InterviewOfferWorkspace';
 import CandidateProfile from './components/CandidateProfile';
 import {
+  adminListCompanies,
   applyToJob,
   createJob,
   deleteJob,
@@ -55,6 +56,7 @@ const App = () => {
   const [applications, setApplications] = useState([]);
   const [resumes, setResumes] = useState([]);
   const [candidates, setCandidates] = useState([]);
+  const [companies, setCompanies] = useState([]);
   const [banner, setBanner] = useState({ type: '', message: '' });
   const [analyticsRefresh, setAnalyticsRefresh] = useState(0);
   const [jobSearch, setJobSearch] = useState('');
@@ -148,6 +150,11 @@ const App = () => {
     loadWorkspaceData();
   }, [user, token, pipelineFilter]);
 
+  useEffect(() => {
+    if (user?.role !== 'admin' || activeTab !== 'jobs') return;
+    adminListCompanies(token).then(setCompanies).catch((err) => notify('error', err.message));
+  }, [user, token, activeTab]);
+
   const handleAuthenticated = (newToken, newUser) => {
     localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
     setToken(newToken);
@@ -164,6 +171,7 @@ const App = () => {
     setApplications([]);
     setResumes([]);
     setCandidates([]);
+    setCompanies([]);
     setBanner({ type: '', message: '' });
   };
 
@@ -172,6 +180,7 @@ const App = () => {
     try {
       await createJob(jobForm, token);
       setJobForm({
+        company_id: jobForm.company_id,
         title: '',
         department: '',
         location: 'Remote',
@@ -385,6 +394,16 @@ const App = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
           <form onSubmit={handleCreateJob} style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <h2 style={{ margin: 0 }}>Create Job Posting</h2>
+            {user.role === 'admin' && <select
+              required
+              aria-label="Company for job posting"
+              value={jobForm.company_id || ''}
+              onChange={(e) => setJobForm({ ...jobForm, company_id: e.target.value })}
+              style={fieldStyle}
+            >
+              <option value="">Select a company</option>
+              {companies.map((company) => <option key={company.id} value={company.id}>{company.company_name}</option>)}
+            </select>}
             <input
               type="text"
               required
@@ -757,13 +776,13 @@ const App = () => {
                       >
                         Download
                       </button>
-                      <button
+                      {user.role !== 'hr' && <button
                         type="button"
                         onClick={() => handleDeleteResume(r.id)}
                         style={{ padding: '0.35rem 0.7rem', background: '#991b1b', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
                       >
                         Delete
-                      </button>
+                      </button>}
                     </div>
                   </div>
                 ))}

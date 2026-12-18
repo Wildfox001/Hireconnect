@@ -25,6 +25,17 @@ exports.uploadResume = async (req, res) => {
       await removeUploadedFile(req.file.path);
       return res.status(404).json({ error: 'Candidate account not found.' });
     }
+    if (req.user.role === 'hr') {
+      const access = await pool.query(
+        `SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id
+         WHERE a.candidate_profile_id=$1 AND j.company_id=$2 LIMIT 1`,
+        [profile.rows[0].id, req.user.companyId]
+      );
+      if (!access.rowCount) {
+        await removeUploadedFile(req.file.path);
+        return res.status(403).json({ error: 'This candidate has not applied to your company.' });
+      }
+    }
     if (applicationId !== null) {
       const application = await pool.query(
         `SELECT a.id FROM applications a JOIN jobs j ON j.id=a.job_id
@@ -113,6 +124,7 @@ exports.downloadResume = async (req, res) => {
 
 exports.deleteResume = async (req, res) => {
   try {
+    if (req.user.role === 'hr') return res.status(403).json({ error: 'Only the candidate or an admin can delete a resume.' });
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid resume ID.' });
     const resume = await findResumeForUser(id, req.user);

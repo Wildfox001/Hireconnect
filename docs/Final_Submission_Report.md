@@ -28,10 +28,10 @@ and the root README for details.
 
 ## Verification and remaining work
 
-The frontend production build and backend JavaScript syntax checks passed
-during integration. Database migrations and end-to-end flows still need to be
-run against a real PostgreSQL instance. Automated tests are not configured, so
-this report does not claim database or integration tests passed.
+The frontend production build and backend JavaScript syntax checks passed.
+Fresh PostgreSQL 17 migrations and the live API smoke checks passed. Admin, HR
+and candidate screens were checked in a browser. See [Testing_Report.md](Testing_Report.md)
+for coverage and remaining test gaps.
 
 The integration is on `integration/full-project` and is available for review
 in draft PR #7. It has not been merged into `main`.

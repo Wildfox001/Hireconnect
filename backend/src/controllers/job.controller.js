@@ -72,10 +72,6 @@ exports.createJob = async (req, res) => {
     const description = String(req.body?.description || '').trim();
     const status = String(req.body?.status || 'published').trim().toLowerCase();
     let companyId = req.user.role === 'hr' ? req.user.companyId : Number(req.body?.company_id);
-    if (req.user.role === 'admin' && !companyId) {
-      const company = await pool.query('SELECT id FROM companies ORDER BY id LIMIT 1');
-      companyId = company.rows[0]?.id;
-    }
     if (!title || !department || !companyId) return res.status(400).json({ error: 'Job title, department, and company are required.' });
     if (!employmentTypes[employmentType] || !statuses.has(status)) return res.status(400).json({ error: 'Invalid employment type or job status.' });
     const result = await pool.query(
