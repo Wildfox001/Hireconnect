@@ -2,6 +2,7 @@
 const pool = require("../config/db");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { normalizeUsername } = require('../utils/username');
 
 // ==========================================
 // CANDIDATE REGISTRATION
@@ -14,6 +15,7 @@ const register = async (req, res) => {
         const {
             name: providedName,
             fullName: providedFullName,
+            username: providedUsername,
             email,
             password
         } = req.body;
@@ -41,7 +43,10 @@ const register = async (req, res) => {
         }
 
         const fullName = name.trim();
+        const username = normalizeUsername(providedUsername);
         const normalizedEmail = email.trim().toLowerCase();
+
+        if (!username) return res.status(400).json({ message: 'Username must contain 3 to 30 letters, numbers or underscores.' });
 
         if (!fullName || fullName.length > 150) {
             return res.status(400).json({
@@ -116,16 +121,17 @@ const register = async (req, res) => {
         // 9. Insert candidate into users table
         const userResult = await client.query(
             `INSERT INTO users
-                (role_id, full_name, email, password_hash, status)
-             VALUES ($1, $2, $3, $4, 'active')
+                (role_id, full_name, email, password_hash, username, status)
+             VALUES ($1, $2, $3, $4, $5, 'active')
              RETURNING
-                id, full_name, email, role_id,
+                id, full_name, email, username, role_id,
                 status, email_verified, created_at`,
             [
                 candidateRoleId,
                 fullName,
                 normalizedEmail,
-                passwordHash
+                passwordHash,
+                username
             ]
         );
 
@@ -162,7 +168,7 @@ const register = async (req, res) => {
         if (error.code === "23505") {
             return res.status(409).json({
                 success: false,
-                message: "Email already registered"
+                message: error.constraint === 'users_username_key' ? 'Username already taken' : 'Email already registered'
             });
         }
 
@@ -186,24 +192,25 @@ const register = async (req, res) => {
 
 const login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, username, password } = req.body;
+        const identifier = req.body.identifier || username || email;
 
         // 1. Validate input
-        if (!email || !password) {
+        if (!identifier || !password) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide email and password"
+                message: "Please provide username or email and password"
             });
         }
 
-        if (typeof email !== "string" || typeof password !== "string") {
+        if (typeof identifier !== "string" || typeof password !== "string") {
             return res.status(400).json({
                 success: false,
                 message: "Invalid input format"
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedIdentifier = identifier.trim().toLowerCase();
 
         // 2. Check JWT configuration
         if (!process.env.JWT_SECRET) {
@@ -221,6 +228,7 @@ const login = async (req, res) => {
                 u.id,
                 u.full_name,
                 u.email,
+                u.username,
                 u.password_hash,
                 u.role_id,
                 u.company_id,
@@ -229,14 +237,14 @@ const login = async (req, res) => {
                 r.role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             WHERE u.email = $1`,
-            [normalizedEmail]
+             WHERE LOWER(u.email) = $1 OR u.username = $1`,
+            [normalizedIdentifier]
         );
 
         if (result.rows.length === 0) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid email or password"
+                message: "Invalid username, email or password"
             });
         }
 
@@ -251,7 +259,7 @@ const login = async (req, res) => {
         if (!isPasswordValid) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid email or password"
+                message: "Invalid username, email or password"
             });
         }
 
@@ -300,6 +308,7 @@ const login = async (req, res) => {
                 name: user.full_name,
                 full_name: user.full_name,
                 email: user.email,
+                username: user.username,
                 role: user.role_name,
                 company_id: user.company_id,
                 status: user.status,
@@ -314,6 +323,19 @@ const login = async (req, res) => {
             success: false,
             message: "Server error during login"
         });
+    }
+};
+
+const updateUsername = async (req, res) => {
+    const username = normalizeUsername(req.body?.username);
+    if (!username) return res.status(400).json({ message: 'Username must contain 3 to 30 letters, numbers or underscores.' });
+    try {
+        await pool.query('UPDATE users SET username=$1, updated_at=NOW() WHERE id=$2', [username, req.user.id]);
+        return res.json({ username });
+    } catch (error) {
+        if (error.code === '23505') return res.status(409).json({ message: 'Username already taken' });
+        console.error('Update username error:', error.message);
+        return res.status(500).json({ message: 'Failed to update username' });
     }
 };
 
@@ -401,5 +423,6 @@ module.exports = {
     login,
     listCandidates,
     getCandidateProfile,
-    updateCandidateProfile
+    updateCandidateProfile,
+    updateUsername
 };

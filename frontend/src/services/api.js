@@ -42,6 +42,14 @@ export function fetchCurrentUser(token) {
   });
 }
 
+export function saveUsername(username, token) {
+  return requestJson('/api/auth/username', {
+    method: 'PATCH',
+    headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ username }),
+  });
+}
+
 export function listCandidates(token) {
   return requestJson('/api/auth/candidates', {
     headers: authHeaders(token),
@@ -157,6 +165,12 @@ export function deleteResume(id, token) {
 
 export function adminListUsers(token) {
   return requestJson('/api/admin/users', { headers: authHeaders(token) }).then((data) => data.users);
+}
+
+export function adminCreateAdmin(payload, token) {
+  return requestJson('/api/admin/admins', {
+    method: 'POST', headers: authHeaders(token, { 'Content-Type': 'application/json' }), body: JSON.stringify(payload),
+  });
 }
 
 export function adminListCompanies(token) {

@@ -6,7 +6,9 @@
 - Backend JavaScript source files passed `node --check` syntax validation.
 - Backend dependencies installed; bcrypt module loaded successfully.
 - `npm audit --omit=dev` reported no production dependency advisories.
-- PostgreSQL 17 migrations 001 through 004 applied successfully to fresh databases.
+- PostgreSQL 17 migrations 001 through 005 applied successfully to local databases.
+- Admin creation, username sign-in for all roles, username changes and duplicate
+  rejection passed in the live smoke checks.
 - The live smoke script passed against a separate PostgreSQL test database and
   backend. It exercised authentication, HR invitations, role restrictions,
   jobs, applications, resume upload and download, interviews, offers, analytics,

@@ -55,11 +55,14 @@ in `schema_migrations`:
 2. `database/migrations/002_hr_invitations.sql`
 3. `database/migrations/003_auth_integrity.sql`
 4. `database/migrations/004_ats_workflows.sql`
+5. `database/migrations/005_usernames.sql`
 
 Migration 001 is the normalized PostgreSQL schema dump committed by the
 database-auth branch. It strips machine-specific owner and psql-only directives.
 Migration 004 adds the department, application notes, offer state and hire date
 used by the API, allows applications without a resume, and seeds the role names.
+Migration 005 adds unique usernames and assigns existing accounts a temporary
+`user_<id>` username. Users can change it in Account Settings.
 The migration runner uses transactions and skips files already recorded as
 applied. For an existing database created manually, migrate a fresh database
 first or reconcile its schema before running this sequence.

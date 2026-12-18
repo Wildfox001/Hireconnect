@@ -47,6 +47,7 @@ const authenticateToken = async (req, res, next) => {
             `SELECT
                 u.id,
                 u.full_name,
+                u.username,
                 u.email,
                 u.role_id,
                 u.company_id,
@@ -79,6 +80,7 @@ const authenticateToken = async (req, res, next) => {
         req.user = {
             id: user.id,
             name: user.full_name,
+            username: user.username,
             email: user.email,
             role: user.role_name,
             companyId: user.company_id

@@ -25,6 +25,13 @@ HireConnect is a recruitment app with candidate sign-up, job applications, resum
 
 5. Open the local Vite URL shown in the terminal. Candidate accounts can register from the sign-in screen. HR accounts must use the one-time invitation link created by an admin.
 
+Each role chooses a username when creating the account. Candidates enter it on
+Create Account, HR users enter it when accepting an invitation, and admins enter
+it during first admin setup or in the Admin Console's Create admin account form.
+Sign in with a username or email. Existing users can choose a username under
+Account Settings after signing in with their email. Expired or used HR links
+require a new invitation from an admin.
+
 Resume files are stored under `uploads/resumes` by default. The upload directory is ignored by Git and should be backed up separately if you need to retain files.
 
 The backend listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` when deploying

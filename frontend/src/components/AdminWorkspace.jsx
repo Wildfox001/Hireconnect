@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   adminCreateCompany,
+  adminCreateAdmin,
   adminCreateHrInvitation,
   adminListInvitations,
   adminListCompanies,
@@ -17,6 +18,7 @@ export default function AdminWorkspace({ token }) {
   const [companies, setCompanies] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [companyName, setCompanyName] = useState('');
+  const [admin, setAdmin] = useState({ fullName: '', username: '', email: '', password: '' });
   const [invite, setInvite] = useState({ email: '', companyId: '' });
   const [inviteUrl, setInviteUrl] = useState('');
   const [message, setMessage] = useState('');
@@ -57,6 +59,17 @@ export default function AdminWorkspace({ token }) {
       {message && <p role="status" style={{ color: '#86efac' }}>{message}</p>}
 
       <div style={panel}>
+        <h3>Create admin account</h3>
+        <form onSubmit={(event) => { event.preventDefault(); submit(async () => { await adminCreateAdmin(admin, token); setAdmin({ fullName: '', username: '', email: '', password: '' }); setMessage('Admin account created.'); }); }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input required style={field} placeholder="Full name" value={admin.fullName} onChange={(e) => setAdmin({ ...admin, fullName: e.target.value })} />
+          <input required style={field} placeholder="Username" minLength={3} maxLength={30} pattern="[A-Za-z0-9_]{3,30}" value={admin.username} onChange={(e) => setAdmin({ ...admin, username: e.target.value })} />
+          <input required style={field} type="email" placeholder="Email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} />
+          <input required style={field} type="password" autoComplete="new-password" minLength={8} placeholder="Password" value={admin.password} onChange={(e) => setAdmin({ ...admin, password: e.target.value })} />
+          <button disabled={busy} type="submit">Create admin</button>
+        </form>
+      </div>
+
+      <div style={panel}>
         <h3>Create company</h3>
         <form onSubmit={(event) => { event.preventDefault(); submit(async () => { await adminCreateCompany({ company_name: companyName }, token); setCompanyName(''); setMessage('Company created.'); }); }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input style={field} required maxLength={150} placeholder="Company name" value={companyName} onChange={(event) => setCompanyName(event.target.value)} />
@@ -87,10 +100,10 @@ export default function AdminWorkspace({ token }) {
         <h3>People ({users.length})</h3>
         <div style={{ display: 'grid', gap: 10 }}>
           {users.map((user) => <div key={user.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, padding: 12, background: '#1f2937', borderRadius: 7, flexWrap: 'wrap' }}>
-            <div><strong>{user.full_name}</strong><div style={{ color: '#9ca3af' }}>{user.email} · {user.role_name} · {user.company_id ? `Company ${user.company_id}` : 'Candidate account'}</div></div>
-            <select aria-label={`Status for ${user.full_name}`} style={field} value={user.status} disabled={busy} onChange={(event) => submit(async () => { await adminUpdateUserStatus(user.id, event.target.value, token); setMessage('Account status updated.'); })}>
+            <div><strong>{user.full_name}</strong><div style={{ color: '#9ca3af' }}>{user.username} · {user.email} · {user.role_name} {user.company_id ? `· Company ${user.company_id}` : ''}</div></div>
+            {user.role_name === 'admin' ? <span>{user.status}</span> : <select aria-label={`Status for ${user.full_name}`} style={field} value={user.status} disabled={busy} onChange={(event) => submit(async () => { await adminUpdateUserStatus(user.id, event.target.value, token); setMessage('Account status updated.'); })}>
               {['active', 'pending', 'suspended'].map((status) => <option key={status} value={status}>{status}</option>)}
-            </select>
+            </select>}
           </div>)}
           {users.length === 0 && <p style={{ color: '#9ca3af' }}>No candidate or HR accounts yet.</p>}
         </div>

@@ -7,6 +7,7 @@ const authorizeRoles = require("../middleware/roleMiddleware");
 const validateEmail = require("../middleware/emailMiddleware");
 
 const {
+    createAdminUser,
     getAllUsers,
     updateUserStatus,
     getAllCompanies,
@@ -21,6 +22,7 @@ const {
 
 // All routes below require an authenticated Admin
 router.use(authenticateToken, authorizeRoles("admin"));
+router.post('/admins', createAdminUser);
 
 // Get all users
 router.get("/users", getAllUsers);

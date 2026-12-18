@@ -5,6 +5,7 @@ import ResumeUpload from './components/ResumeUpload';
 import AdminWorkspace from './components/AdminWorkspace';
 import InterviewOfferWorkspace from './components/InterviewOfferWorkspace';
 import CandidateProfile from './components/CandidateProfile';
+import AccountSettings from './components/AccountSettings';
 import {
   adminListCompanies,
   applyToJob,
@@ -128,6 +129,7 @@ const App = () => {
         listApplications(token, isStaff ? pipelineFilter : {}),
         listResumes(token),
       ];
+
       if (isStaff) {
         promises.push(listCandidates(token));
       }
@@ -299,6 +301,7 @@ const App = () => {
         { id: 'profile', label: 'Profile' },
         { id: 'resumes', label: `My Resumes (${resumes.length})` },
       ];
+  tabs.push({ id: 'account', label: 'Account Settings' });
 
   return (
     <div style={{ maxWidth: '1140px', margin: '0 auto', padding: '1.75rem 1.25rem' }}>
@@ -384,6 +387,8 @@ const App = () => {
       )}
 
       {user.role === 'admin' && activeTab === 'admin' && <AdminWorkspace token={token} />}
+
+      {activeTab === 'account' && <AccountSettings key={user.id} user={user} token={token} onUpdate={(username) => setUser((current) => ({ ...current, username }))} />}
 
       {activeTab === 'interviews' && <InterviewOfferWorkspace token={token} role={user.role} />}
 

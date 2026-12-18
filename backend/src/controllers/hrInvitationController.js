@@ -1,6 +1,7 @@
 
 const crypto = require("crypto");
 const pool = require("../config/db");
+const { normalizeUsername } = require('../utils/username');
 
 // Admin creates an HR invitation
 const createHrInvitation = async (req, res) => {
@@ -127,6 +128,8 @@ const bcrypt = require("bcrypt");
 
 const acceptHrInvitation = async (req, res) => {
     const { token, fullName, password } = req.body;
+    const username = normalizeUsername(req.body.username);
+    if (!username) return res.status(400).json({ message: 'Username must contain 3 to 30 letters, numbers or underscores.' });
 
     if (
         typeof token !== "string" ||
@@ -242,15 +245,16 @@ const acceptHrInvitation = async (req, res) => {
 
         const userResult = await client.query(
             `INSERT INTO users
-                (role_id, company_id, full_name, email,
+                (role_id, company_id, full_name, email, username,
                  password_hash, status, email_verified)
-             VALUES ($1, $2, $3, $4, $5, 'active', TRUE)
-             RETURNING id, full_name, email, role_id, company_id, status`,
+             VALUES ($1, $2, $3, $4, $5, $6, 'active', TRUE)
+             RETURNING id, full_name, email, username, role_id, company_id, status`,
             [
                 roleResult.rows[0].id,
                 invitation.company_id,
                 trimmedFullName,
                 invitation.invited_email,
+                username,
                 passwordHash
             ]
         );
@@ -272,6 +276,9 @@ const acceptHrInvitation = async (req, res) => {
 
     } catch (error) {
         await client.query("ROLLBACK");
+        if (error.code === '23505' && error.constraint === 'users_username_key') {
+            return res.status(409).json({ message: 'Username already taken' });
+        }
         console.error("Accept HR invitation error:", error);
 
         return res.status(500).json({

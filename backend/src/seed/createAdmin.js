@@ -4,6 +4,7 @@ require("dotenv").config();
 const readline = require("readline");
 const bcrypt = require("bcrypt");
 const pool = require("../config/db");
+const { normalizeUsername } = require('../utils/username');
 
 const rl = readline.createInterface({
     input: process.stdin,
@@ -20,10 +21,11 @@ const createAdmin = async () => {
         // 1. Collect Admin details
         const fullName = (await ask("Enter Admin full name: ")).trim();
         const email = (await ask("Enter Admin email: ")).trim().toLowerCase();
+        const username = normalizeUsername(await ask('Enter Admin username (3-30 letters, numbers or underscores): '));
         const password = await ask("Enter Admin password: ");
 
         // 2. Validate details
-        if (!fullName || !email || !password) {
+        if (!fullName || !email || !password || !username) {
             throw new Error("All fields are required");
         }
 
@@ -88,11 +90,11 @@ const createAdmin = async () => {
         // 6. Create active Admin
         const result = await pool.query(
             `INSERT INTO users
-                (role_id, company_id, full_name, email,
+                (role_id, company_id, full_name, email, username,
                  password_hash, status, email_verified)
-             VALUES ($1, NULL, $2, $3, $4, 'active', TRUE)
-             RETURNING id, full_name, email, role_id, status`,
-            [roleId, fullName, email, passwordHash]
+             VALUES ($1, NULL, $2, $3, $4, $5, 'active', TRUE)
+             RETURNING id, full_name, email, username, role_id, status`,
+            [roleId, fullName, email, username, passwordHash]
         );
 
         console.log("\nAdmin account created successfully!");

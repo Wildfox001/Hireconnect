@@ -17,6 +17,8 @@ const AuthScreen = ({ health, onAuthenticated }) => {
   const [mode, setMode] = useState(window.location.pathname === '/hr-setup' ? 'invitation' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -30,19 +32,21 @@ const AuthScreen = ({ health, onAuthenticated }) => {
     try {
       if (mode === 'invitation') {
         if (!invitationToken) throw new Error('This invitation link is missing its token. Ask an admin for a new link.');
-        const result = await acceptHrInvitation({ token: invitationToken, fullName: name, password });
-        setEmail(result.user?.email || '');
+        await acceptHrInvitation({ token: invitationToken, fullName: name, username, password });
+        setIdentifier(username);
+        window.history.replaceState({}, '', '/');
         setName('');
         setPassword('');
         setMode('login');
         setSuccess('Invitation accepted. Sign in with your new HR account.');
       } else if (mode === 'register') {
-        await registerUser({ name, email, password });
+        await registerUser({ name, email, username, password });
+        setIdentifier(username);
         setMode('login');
         setPassword('');
         setSuccess('Account created. Sign in with your new account.');
       } else {
-        const result = await loginUser({ email, password });
+        const result = await loginUser({ identifier, password });
         onAuthenticated(result.token, { ...result.user, name: result.user.name || result.user.full_name });
       }
     } catch (err) {
@@ -118,7 +122,13 @@ const AuthScreen = ({ health, onAuthenticated }) => {
             </div>
           )}
 
-          {mode !== 'invitation' && <div>
+          {(mode === 'register' || mode === 'invitation') && <div>
+            <label htmlFor="auth-username" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>Username</label>
+            <input id="auth-username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]{3,30}" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Choose a username" style={inputStyle} />
+            <small style={{ color: '#9ca3af' }}>3–30 letters, numbers or underscores.</small>
+          </div>}
+
+          {mode === 'register' && <div>
             <label htmlFor="auth-email" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>
               Email Address
             </label>
@@ -131,6 +141,11 @@ const AuthScreen = ({ health, onAuthenticated }) => {
               placeholder="you@company.com"
               style={inputStyle}
             />
+          </div>}
+
+          {mode === 'login' && <div>
+            <label htmlFor="auth-identifier" style={{ display: 'block', marginBottom: '0.3rem', fontSize: '0.85rem', color: '#9ca3af' }}>Username or email</label>
+            <input id="auth-identifier" type="text" required autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Enter username or email" style={inputStyle} />
           </div>}
 
           <div>
@@ -177,6 +192,7 @@ const AuthScreen = ({ health, onAuthenticated }) => {
                 : mode === 'invitation' ? 'Accept invitation' : 'Create Account'}
           </button>
         </form>
+        {mode === 'invitation' && <a href="/" style={{ display: 'inline-block', marginTop: 16 }}>Back to sign in</a>}
       </div>
     </div>
   );

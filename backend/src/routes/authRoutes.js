@@ -7,7 +7,8 @@ const {
     login,
     listCandidates,
     getCandidateProfile,
-    updateCandidateProfile
+    updateCandidateProfile,
+    updateUsername
 } = require("../controllers/authController");
 
 const authenticateToken = require("../middleware/authMiddleware");
@@ -24,7 +25,7 @@ const validatePassword = require("../middleware/passwordMiddleware");
 const validateEmail = require("../middleware/emailMiddleware");
 
 router.post("/register",authLimiter ,validateEmail, validatePassword , register);
-router.post("/login", authLimiter,validateEmail , login);
+router.post("/login", authLimiter, login);
 
 // Protected route: any authenticated user
 router.get("/me", authenticateToken, (req, res) => {
@@ -37,6 +38,7 @@ router.get("/me", authenticateToken, (req, res) => {
 
 router.get("/candidates", authenticateToken, authorizeRoles("hr", "admin"), listCandidates);
 router.get("/profile", authenticateToken, authorizeRoles("candidate"), getCandidateProfile);
+router.patch("/username", authenticateToken, updateUsername);
 router.patch("/profile", authenticateToken, authorizeRoles("candidate"), updateCandidateProfile);
 
 router.post("/accept-hr-invitation", authLimiter, validatePassword, acceptHrInvitation);

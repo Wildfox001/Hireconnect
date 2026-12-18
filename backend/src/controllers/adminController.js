@@ -1,5 +1,33 @@
 
 const pool = require("../config/db");
+const bcrypt = require('bcrypt');
+const { normalizeUsername } = require('../utils/username');
+
+const createAdminUser = async (req, res) => {
+    const { fullName, email, password } = req.body || {};
+    const username = normalizeUsername(req.body?.username);
+    if (!username || typeof fullName !== 'string' || !fullName.trim() || fullName.trim().length > 150 ||
+        typeof email !== 'string' || email.trim().length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+        typeof password !== 'string' || Buffer.byteLength(password) < 8 || Buffer.byteLength(password) > 72 ||
+        !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        return res.status(400).json({ message: 'Enter a valid name, username, email and strong password.' });
+    }
+    try {
+        const hash = await bcrypt.hash(password, 12);
+        const result = await pool.query(
+            `INSERT INTO users (role_id, full_name, email, username, password_hash, status, email_verified)
+             SELECT id, $1, $2, $3, $4, 'active', TRUE FROM roles WHERE role_name='admin'
+             RETURNING id, full_name, email, username, status`,
+            [fullName.trim(), email.trim().toLowerCase(), username, hash]
+        );
+        if (!result.rowCount) return res.status(500).json({ message: 'Admin role is not configured.' });
+        return res.status(201).json({ user: result.rows[0] });
+    } catch (error) {
+        if (error.code === '23505') return res.status(409).json({ message: error.constraint === 'users_username_key' ? 'Username already taken' : 'Email already registered' });
+        console.error('Create admin error:', error.message);
+        return res.status(500).json({ message: 'Failed to create admin account.' });
+    }
+};
 
 // ==========================================
 // GET ALL USERS
@@ -12,6 +40,7 @@ const getAllUsers = async (req, res) => {
                 u.id,
                 u.full_name,
                 u.email,
+                u.username,
                 u.phone,
                 u.company_id,
                 u.status,
@@ -20,7 +49,7 @@ const getAllUsers = async (req, res) => {
                 r.role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             WHERE r.role_name IN ('candidate', 'hr')
+             WHERE r.role_name IN ('candidate', 'hr', 'admin')
              ORDER BY u.created_at DESC`
         );
 
@@ -166,6 +195,7 @@ const updateUserStatus = async (req, res) => {
 // ==========================================
 
 module.exports = {
+    createAdminUser,
     getAllUsers,
     updateUserStatus,
     getAllCompanies,
