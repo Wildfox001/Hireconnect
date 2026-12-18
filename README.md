@@ -29,6 +29,9 @@ Resume files are stored under `uploads/resumes` by default. The upload directory
 
 The backend listens on `127.0.0.1` by default. Set `HOST=0.0.0.0` when deploying
 in a container or another environment that needs external connections.
+Authentication rate limiting is disabled in local development. Set
+`NODE_ENV=production` for deployment to enforce the authentication limit.
+Set `AUTH_RATE_LIMIT_ENABLED=true` to enable it during development as well.
 
 ## Branch integration notes
 
