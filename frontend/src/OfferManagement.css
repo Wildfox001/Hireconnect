@@ -1,0 +1,150 @@
+
+.offer-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 35px 25px;
+  color: #222;
+  font-family: Arial, sans-serif;
+}
+
+.offer-header {
+  margin-bottom: 30px;
+}
+
+.offer-header h1 {
+  font-size: 30px;
+  margin-bottom: 8px;
+}
+
+.offer-header p {
+  color: #666;
+}
+
+.offer-form-section,
+.offer-list-section {
+  background: #fff;
+  padding: 25px;
+  margin-bottom: 30px;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.08);
+}
+
+.offer-form-section h2,
+.offer-list-section h2 {
+  margin-bottom: 20px;
+}
+
+.offer-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.offer-form-grid input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.offer-primary-btn,
+.offer-download-btn,
+.offer-accept-btn,
+.offer-reject-btn {
+  padding: 10px 15px;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.offer-primary-btn {
+  background: #2563eb;
+}
+
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 20px;
+}
+
+.offer-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 20px;
+  background: #fafafa;
+}
+
+.offer-card h3 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.offer-card p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.offer-status {
+  font-weight: bold;
+}
+
+.offer-status.pending {
+  color: #b7791f;
+}
+
+.offer-status.accepted {
+  color: #16803c;
+}
+
+.offer-status.rejected {
+  color: #dc2626;
+}
+
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.offer-download-btn {
+  background: #475569;
+}
+
+.offer-accept-btn {
+  background: #16a34a;
+}
+
+.offer-reject-btn {
+  background: #dc2626;
+}
+
+.offer-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.offer-actions button:hover:not(:disabled),
+.offer-primary-btn:hover {
+  opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+  .offer-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .offer-page {
+    padding: 20px 12px;
+  }
+
+  .offer-form-section,
+  .offer-list-section {
+    padding: 18px;
+  }
+}
