@@ -2,6 +2,14 @@
 
 HireConnect is a recruitment app with candidate sign-up, job applications, resume uploads, HR job and pipeline tools, hiring analytics, interviews, offers, and an admin workspace. The integrated project uses **PostgreSQL** for every backend module.
 
+## User guide
+
+Read the [HireConnect User Guide (PDF)](docs/HireConnect-User-Guide.pdf) for step-by-step instructions for candidates, HR and administrators, including a full practice walkthrough and local setup.
+
+## Account settings
+
+All roles can change their username or password, adjust browser display preferences, sign out, or delete their own account. Password changes invalidate existing sessions. Account deletion requires the current password and the word DELETE. It removes active sign-in access and uploaded resumes while retaining historical recruitment and audit records. The last active admin must create another admin before deleting their account.
+
 ## Run locally on Windows
 
 1. Install and start PostgreSQL. Create a database named `hireconnect` in pgAdmin or with `CREATE DATABASE hireconnect;`.
@@ -9,18 +17,18 @@ HireConnect is a recruitment app with candidate sign-up, job applications, resum
 3. From `backend`, run:
 
    ```powershell
-   npm install
-   npm run db:migrate
-   npm run db:create-admin
-   npm start
+   npm.cmd install
+   npm.cmd run db:migrate
+   npm.cmd run db:create-admin
+   npm.cmd start
    ```
 
    The migration command creates the schema and seeds the `admin`, `hr`, and `candidate` roles. The admin setup command prompts for the first admin account. Add a company and invite HR accounts from the Admin Console.
 4. In another PowerShell window, open `frontend` and run:
 
    ```powershell
-   npm install
-   npm run dev
+   npm.cmd install
+   npm.cmd run dev
    ```
 
 5. Open the local Vite URL shown in the terminal. Candidate accounts can register from the sign-in screen. HR accounts must use the one-time invitation link created by an admin.
@@ -49,7 +57,7 @@ Set `AUTH_RATE_LIMIT_ENABLED=true` to enable it during development as well.
 - Candidate job search, applications, and resume storage are API-backed. The earlier candidate branch was a demo with local-only data and fake authentication, so its flows were replaced with the shared PostgreSQL-backed workflows.
 - HR analytics, jobs, candidate pipeline, resumes, interviews, and offers use the backend API and authenticated user role.
 - The Admin Console reads and updates accounts, creates companies, and creates HR invitations through the admin API; it does not use the former browser-only sample data.
-- `interviews-offers` contained no commits beyond `main`; the interview and offer workflows are implemented here against the PostgreSQL schema.
+- The latest `interviews-offers` work was adapted to the authenticated PostgreSQL workflows, including rescheduling and downloadable offer letters.
 - The separate HR and leader-admin screen branches contained mock UI data. Their operations were connected to the PostgreSQL-backed API rather than importing the demo data into the working screens.
 
 ## Useful paths

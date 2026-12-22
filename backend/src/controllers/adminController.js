@@ -54,7 +54,7 @@ const getAllUsers = async (req, res) => {
                 r.role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             WHERE r.role_name IN ('candidate', 'hr', 'admin')
+             WHERE r.role_name IN ('candidate', 'hr', 'admin') AND u.deleted_at IS NULL
              ORDER BY u.created_at DESC`
         );
 
@@ -156,7 +156,7 @@ const updateUserStatus = async (req, res) => {
             `UPDATE users
              SET status = $1,
                  updated_at = NOW()
-             WHERE id = $2
+               WHERE id = $2 AND deleted_at IS NULL
              AND role_id IN (
                  SELECT id
                  FROM roles

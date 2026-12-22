@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useLiveRefresh } from '../services/liveRefresh';
 import {
   adminCreateCompany,
   adminCreateAdmin,
@@ -10,8 +11,8 @@ import {
   adminUpdateUserStatus,
 } from '../services/api';
 
-const panel = { background: '#111827', border: '1px solid #263244', borderRadius: 10, padding: 20, marginBottom: 18 };
-const field = { padding: '9px 11px', background: '#1f2937', color: '#f3f4f6', border: '1px solid #374151', borderRadius: 6 };
+const panel = { background: '#ffffff', border: '1px solid #dce4ef', borderRadius: 10, padding: 20, marginBottom: 18 };
+const field = { padding: '9px 11px', background: '#f1f5f9', color: '#24344d', border: '1px solid #cbd5e1', borderRadius: 6 };
 
 export default function AdminWorkspace({ token }) {
   const [users, setUsers] = useState([]);
@@ -24,6 +25,10 @@ export default function AdminWorkspace({ token }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const visibleUsers = users.filter((user) => (roleFilter === 'all' || user.role_name === roleFilter) &&
+    `${user.full_name} ${user.email} ${user.username}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   async function refresh() {
     const [nextUsers, nextCompanies, nextInvitations] = await Promise.all([adminListUsers(token), adminListCompanies(token), adminListInvitations(token)]);
@@ -33,9 +38,7 @@ export default function AdminWorkspace({ token }) {
     setInvite((current) => ({ ...current, companyId: current.companyId || String(nextCompanies[0]?.id || '') }));
   }
 
-  useEffect(() => {
-    refresh().catch((err) => setError(err.message));
-  }, [token]);
+  useLiveRefresh(() => refresh().catch((err) => setError(err.message)), Boolean(token));
 
   async function submit(action) {
     setBusy(true);
@@ -52,11 +55,11 @@ export default function AdminWorkspace({ token }) {
   }
 
   return (
-    <section>
-      <h2>Admin workspace</h2>
-      <p style={{ color: '#9ca3af' }}>Manage organizations, invite HR teammates, and activate or suspend accounts.</p>
-      {error && <p role="alert" style={{ color: '#fca5a5' }}>{error}</p>}
-      {message && <p role="status" style={{ color: '#86efac' }}>{message}</p>}
+    <section className="admin-workspace">
+      <div className="workspace-page-heading"><div className="portal-eyebrow">Administration</div><h1>User Management</h1>
+      <p>Manage organizations, invite HR teammates, and activate or suspend accounts.</p></div>
+      {error && <p role="alert" style={{ color: '#b91c1c' }}>{error}</p>}
+      {message && <p role="status" style={{ color: '#166534' }}>{message}</p>}
 
       <div style={panel}>
         <h3>Create admin account</h3>
@@ -89,23 +92,29 @@ export default function AdminWorkspace({ token }) {
         </form>
         {inviteUrl && <p style={{ overflowWrap: 'anywhere' }}>Invite URL: <a href={inviteUrl}>{inviteUrl}</a></p>}
         <h4>Recent invitations</h4>
-        {invitations.map((item) => <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid #263244', padding: '8px 0', flexWrap: 'wrap' }}>
+        {invitations.map((item) => <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid #dce4ef', padding: '8px 0', flexWrap: 'wrap' }}>
           <span>{item.invited_email} · {item.company_name} · {item.status}</span>
           {item.status === 'pending' && <button disabled={busy} onClick={() => submit(async () => { await adminRevokeInvitation(item.id, token); setMessage('Invitation revoked.'); })}>Revoke</button>}
         </div>)}
-        {invitations.length === 0 && <p style={{ color: '#9ca3af' }}>No invitations yet.</p>}
+        {invitations.length === 0 && <p style={{ color: '#64748b' }}>No invitations yet.</p>}
       </div>
 
       <div style={panel}>
         <h3>People ({users.length})</h3>
+        <div className="workspace-filters">
+          <input aria-label="Search people" placeholder="Search name, email or username" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <select aria-label="Filter people by role" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+            <option value="all">All roles</option><option value="admin">Admin</option><option value="hr">HR</option><option value="candidate">Candidate</option>
+          </select>
+        </div>
         <div style={{ display: 'grid', gap: 10 }}>
-          {users.map((user) => <div key={user.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, padding: 12, background: '#1f2937', borderRadius: 7, flexWrap: 'wrap' }}>
-            <div><strong>{user.full_name}</strong><div style={{ color: '#9ca3af' }}>{user.username} · {user.email} · {user.role_name} {user.company_id ? `· Company ${user.company_id}` : ''}</div></div>
+          {visibleUsers.map((user) => <div key={user.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, padding: 12, background: '#f1f5f9', borderRadius: 7, flexWrap: 'wrap' }}>
+            <div><strong>{user.full_name}</strong><div style={{ color: '#64748b' }}>{user.username} · {user.email} · {user.role_name} {user.company_id ? `· Company ${user.company_id}` : ''}</div></div>
             {user.role_name === 'admin' ? <span>{user.status}</span> : <select aria-label={`Status for ${user.full_name}`} style={field} value={user.status} disabled={busy} onChange={(event) => submit(async () => { await adminUpdateUserStatus(user.id, event.target.value, token); setMessage('Account status updated.'); })}>
               {['active', 'pending', 'suspended'].map((status) => <option key={status} value={status}>{status}</option>)}
             </select>}
           </div>)}
-          {users.length === 0 && <p style={{ color: '#9ca3af' }}>No candidate or HR accounts yet.</p>}
+          {visibleUsers.length === 0 && <p style={{ color: '#64748b' }}>No matching accounts.</p>}
         </div>
       </div>
     </section>

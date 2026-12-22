@@ -243,6 +243,7 @@ const login = async (req, res) => {
                 u.company_id,
                 u.status,
                 u.email_verified,
+                u.session_version,
                 r.role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
@@ -298,7 +299,8 @@ const login = async (req, res) => {
         const token = jwt.sign(
             {
                 role: user.role_name,
-                companyId: user.company_id
+                companyId: user.company_id,
+                sv: user.session_version
             },
             process.env.JWT_SECRET,
             {
@@ -356,7 +358,7 @@ const listCandidates = async (req, res) => {
              FROM users u
              JOIN roles r ON r.id=u.role_id
              JOIN candidate_profiles cp ON cp.user_id=u.id
-             WHERE r.role_name='candidate'
+             WHERE r.role_name='candidate' AND u.deleted_at IS NULL
                AND ($1::text <> 'hr' OR EXISTS (
                     SELECT 1 FROM applications a JOIN jobs j ON j.id=a.job_id
                     WHERE a.candidate_profile_id=cp.id AND j.company_id=$2

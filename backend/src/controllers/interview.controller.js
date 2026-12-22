@@ -4,6 +4,11 @@ function isValidDate(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
+function validMeetingLink(value) {
+  if (!value) return true;
+  try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
+}
+
 exports.listInterviews = async (req, res) => {
   try {
     const values = [];
@@ -38,6 +43,11 @@ exports.scheduleInterview = async (req, res) => {
   if (!Number.isSafeInteger(applicationId) || applicationId <= 0 || !isValidDate(scheduledAt)) {
     return res.status(400).json({ error: 'Select an application and provide a valid interview date and time.' });
   }
+  if (!validMeetingLink(req.body.meeting_link) || (req.body.duration_minutes != null &&
+      (!Number.isInteger(Number(req.body.duration_minutes)) || Number(req.body.duration_minutes) < 5 || Number(req.body.duration_minutes) > 480)) ||
+      (req.body.interview_type && !['Video', 'Phone', 'In-person'].includes(req.body.interview_type))) {
+    return res.status(400).json({ error: 'Enter a valid meeting link, interview type and duration.' });
+  }
   try {
     const application = await pool.query(
       `SELECT a.id, j.company_id FROM applications a JOIN jobs j ON j.id=a.job_id
@@ -64,6 +74,7 @@ exports.updateInterview = async (req, res) => {
   const allowed = new Set(['scheduled', 'rescheduled', 'completed', 'cancelled', 'no_show']);
   const status = String(req.body?.status || '').toLowerCase();
   if (!Number.isSafeInteger(id) || id <= 0 || !allowed.has(status)) return res.status(400).json({ error: 'Invalid interview update.' });
+  if (req.body.scheduled_at && !isValidDate(req.body.scheduled_at)) return res.status(400).json({ error: 'Invalid interview date.' });
   try {
     const result = await pool.query(
       `UPDATE interviews i SET status=$1::interview_status,

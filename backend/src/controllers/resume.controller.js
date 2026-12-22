@@ -47,11 +47,27 @@ exports.uploadResume = async (req, res) => {
         return res.status(403).json({ error: 'Application does not belong to this candidate or company.' });
       }
     }
-    const saved = await pool.query(
-      `INSERT INTO resumes (candidate_profile_id, file_name, storage_path, mime_type, file_size)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, candidate_profile_id, file_name, mime_type, file_size, uploaded_at`,
-      [profile.rows[0].id, req.file.originalname, req.file.path, req.file.mimetype, req.file.size]
-    );
+    const client = await pool.connect();
+    let saved;
+    try {
+      await client.query('BEGIN');
+      saved = await client.query(
+        `INSERT INTO resumes (candidate_profile_id, file_name, storage_path, mime_type, file_size)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id, candidate_profile_id, file_name, mime_type, file_size, uploaded_at`,
+        [profile.rows[0].id, req.file.originalname, req.file.path, req.file.mimetype, req.file.size]
+      );
+      if (applicationId !== null) {
+        const attached = await client.query(
+          'UPDATE applications SET resume_id=$1, updated_at=NOW() WHERE id=$2 AND candidate_profile_id=$3',
+          [saved.rows[0].id, applicationId, profile.rows[0].id]
+        );
+        if (!attached.rowCount) throw new Error('Application no longer exists.');
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
     return res.status(201).json({
       message: 'Resume uploaded successfully.',
       resume: { ...saved.rows[0], candidate_id: candidateId, application_id: applicationId, original_filename: saved.rows[0].file_name },

@@ -22,6 +22,17 @@ const {
 
 // All routes below require an authenticated Admin
 router.use(authenticateToken, authorizeRoles("admin"));
+router.get("/audit-events", async (req, res, next) => {
+    try {
+        const pool = require("../config/db");
+        const result = await pool.query(
+            `SELECT e.id, e.action, e.resource_path, e.created_at, u.full_name AS actor_name
+             FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id
+             ORDER BY e.created_at DESC, e.id DESC LIMIT 100`
+        );
+        res.json({ events: result.rows });
+    } catch (error) { next(error); }
+});
 router.post('/admins', createAdminUser);
 
 // Get all users

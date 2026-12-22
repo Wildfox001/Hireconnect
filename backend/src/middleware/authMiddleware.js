@@ -52,6 +52,8 @@ const authenticateToken = async (req, res, next) => {
                 u.role_id,
                 u.company_id,
                 u.status,
+                u.session_version,
+                u.deleted_at,
                 r.role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
@@ -69,6 +71,9 @@ const authenticateToken = async (req, res, next) => {
         const user = result.rows[0];
 
         // 5. Check current account status
+        if (user.deleted_at || (decoded.sv ?? 0) !== user.session_version) {
+            return res.status(401).json({ message: "Session ended. Please sign in again." });
+        }
         if (user.status !== "active") {
             return res.status(403).json({
                 success: false,
@@ -87,6 +92,19 @@ const authenticateToken = async (req, res, next) => {
         };
 
         // 7. Continue
+        // Record successful authenticated changes without storing request bodies or tokens.
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+            const actorId = req.user.id;
+            const resourcePath = req.originalUrl.split("?")[0];
+            const action = req.method;
+            res.once("finish", () => {
+                if (res.statusCode < 200 || res.statusCode >= 300) return;
+                pool.query(
+                    "INSERT INTO audit_events (actor_id, action, resource_path) VALUES ($1, $2, $3)",
+                    [actorId, action, resourcePath]
+                ).catch((error) => console.error("Audit event could not be recorded:", error.message));
+            });
+        }
         next();
 
     } catch (error) {

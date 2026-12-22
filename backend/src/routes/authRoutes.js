@@ -12,6 +12,14 @@ const {
 } = require("../controllers/authController");
 
 const authenticateToken = require("../middleware/authMiddleware");
+const accountController = require("../controllers/account.controller");
+const { rateLimit } = require("express-rate-limit");
+const accountActionLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => String(req.user.id),
+    message: { message: "Too many sensitive account attempts. Please try again later." }
+});
 const authorizeRoles = require("../middleware/roleMiddleware");
 
 const {
@@ -40,6 +48,8 @@ router.get("/candidates", authenticateToken, authorizeRoles("hr", "admin"), list
 router.get("/profile", authenticateToken, authorizeRoles("candidate"), getCandidateProfile);
 router.patch("/username", authenticateToken, updateUsername);
 router.patch("/profile", authenticateToken, authorizeRoles("candidate"), updateCandidateProfile);
+router.post("/change-password", authenticateToken, accountActionLimiter, accountController.changePassword);
+router.delete("/account", authenticateToken, accountActionLimiter, accountController.deleteAccount);
 
 router.post("/accept-hr-invitation", authLimiter, validatePassword, acceptHrInvitation);
 

@@ -1,3 +1,5 @@
+import { announceChange } from './liveRefresh';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
 async function requestJson(path, options = {}) {
@@ -5,6 +7,9 @@ async function requestJson(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || data.message || `Request failed (${res.status}).`);
+  }
+  if (options.method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method.toUpperCase())) {
+    announceChange();
   }
   return data;
 }
@@ -47,6 +52,20 @@ export function saveUsername(username, token) {
     method: 'PATCH',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify({ username }),
+  });
+}
+
+export function changePassword(currentPassword, newPassword, token) {
+  return requestJson('/api/auth/change-password', {
+    method: 'POST', headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
+export function deleteAccount(currentPassword, confirmation, token) {
+  return requestJson('/api/auth/account', {
+    method: 'DELETE', headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ currentPassword, confirmation }),
   });
 }
 
@@ -167,6 +186,10 @@ export function adminListUsers(token) {
   return requestJson('/api/admin/users', { headers: authHeaders(token) }).then((data) => data.users);
 }
 
+export function listAuditEvents(token) {
+  return requestJson('/api/admin/audit-events', { headers: authHeaders(token) }).then((data) => data.events);
+}
+
 export function adminCreateAdmin(payload, token) {
   return requestJson('/api/admin/admins', {
     method: 'POST', headers: authHeaders(token, { 'Content-Type': 'application/json' }), body: JSON.stringify(payload),
@@ -231,6 +254,22 @@ export function updateInterview(id, payload, token) {
 
 export function listOffers(token) {
   return requestJson('/api/offers', { headers: authHeaders(token) }).then((data) => data.offers);
+}
+
+export async function downloadOfferLetter(id, token) {
+  const res = await fetch(`${API_BASE}/api/offers/${id}/letter`, { headers: authHeaders(token) });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Offer letter download failed.');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `offer-${id}.pdf`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function issueOffer(payload, token) {

@@ -91,30 +91,37 @@ exports.applyToJob = async (req, res) => {
 };
 
 exports.updateApplication = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid application ID.' });
+  const client = await pool.connect();
   try {
-    const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid application ID.' });
-    const current = await pool.query(
-      `SELECT a.*, j.company_id FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.id=$1`, [id]
+    await client.query('BEGIN');
+    const current = await client.query(
+      `SELECT a.*, j.company_id FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.id=$1 FOR UPDATE OF a`, [id]
     );
     if (!current.rowCount || (req.user.role === 'hr' && Number(current.rows[0].company_id) !== Number(req.user.companyId))) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Application not found.' });
     }
     const row = current.rows[0];
     const stage = req.body?.stage !== undefined ? String(req.body.stage) : stageLabel(row.status);
     const offerStatus = req.body?.offer_status !== undefined ? String(req.body.offer_status).toLowerCase() : row.offer_status;
     const notes = req.body?.notes !== undefined ? (String(req.body.notes).trim() || null) : row.notes;
-    if (!stages.includes(stage) || !offers.includes(offerStatus)) return res.status(400).json({ error: 'Invalid pipeline stage or offer status.' });
+    if (!stages.includes(stage) || !offers.includes(offerStatus) ||
+        (req.body?.offer_status !== undefined && ['accepted', 'declined'].includes(offerStatus))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid stage or offer status. Only candidates can respond to offers.' });
+    }
     const status = req.body?.stage === undefined ? row.status : stage.toLowerCase();
-    const hiredAt = offerStatus === 'accepted' ? (row.hired_at || new Date()) : null;
-    const result = await pool.query(
+    const hiredAt = row.hired_at;
+    const result = await client.query(
       `UPDATE applications SET status=$1::application_status, offer_status=$2, notes=$3,
        hired_at=$4, updated_at=NOW() WHERE id=$5 RETURNING id, job_id, candidate_profile_id, status::text AS status,
        offer_status, notes, applied_at, hired_at`,
       [status, offerStatus, notes, hiredAt, id]
     );
-    if (offerStatus !== 'none') {
-      await pool.query(
+    if (req.body?.offer_status !== undefined && offerStatus !== 'none') {
+      await client.query(
         `INSERT INTO offers (application_id, created_by, issued_at, status)
          VALUES ($1,$2,CASE WHEN $3::text IN ('issued','accepted','declined') THEN NOW() ELSE NULL END,($3::text)::offer_status)
          ON CONFLICT (application_id) DO UPDATE SET status=EXCLUDED.status,
@@ -123,17 +130,19 @@ exports.updateApplication = async (req, res) => {
            updated_at=NOW()`,
         [id, req.user.id, offerStatus]
       );
-    } else {
-      await pool.query(
+    } else if (req.body?.offer_status !== undefined) {
+      await client.query(
         `UPDATE offers SET status='withdrawn', updated_at=NOW()
          WHERE application_id=$1 AND status IN ('draft','issued')`, [id]
       );
     }
+    await client.query('COMMIT');
     return res.json({ application: { ...result.rows[0], stage } });
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('Update application error:', error);
     return res.status(500).json({ error: 'Failed to update application.' });
-  }
+  } finally { client.release(); }
 };
 
 exports.respondToOffer = async (req, res) => {
@@ -151,6 +160,7 @@ exports.respondToOffer = async (req, res) => {
         `UPDATE offers o SET status=$1::offer_status, responded_at=NOW(), updated_at=NOW()
          FROM applications a JOIN candidate_profiles cp ON cp.id=a.candidate_profile_id
          WHERE o.application_id=$2 AND a.id=o.application_id AND cp.user_id=$3 AND o.status='issued'
+         AND (o.expiry_date IS NULL OR o.expiry_date >= CURRENT_DATE)
          RETURNING a.id`, [decision, id, req.user.id]
       );
       if (!offer.rowCount) {
