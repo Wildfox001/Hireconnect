@@ -3,6 +3,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const bcrypt = require('bcrypt');
 const pool = require('../config/db');
+const { deleteStoredResume } = require('../utils/resumeStorage');
 
 function strongPassword(value) {
   return typeof value === 'string' && Buffer.byteLength(value) >= 8 && Buffer.byteLength(value) <= 72 &&
@@ -86,6 +87,10 @@ exports.deleteAccount = async (req, res) => {
   } finally { client.release(); }
   const root = path.resolve(__dirname, '../..', process.env.UPLOAD_DIR || '../uploads/resumes');
   for (const file of files) {
+    if (file.startsWith('blob:resumes/')) {
+      await deleteStoredResume(file).catch((error) => console.error('Blob cleanup failed:', error.message));
+      continue;
+    }
     const resolved = path.resolve(file);
     if (path.dirname(resolved) !== root) { console.error('Resume cleanup skipped outside upload directory.'); continue; }
     await fs.unlink(resolved).catch((error) => { if (error.code !== 'ENOENT') console.error('Resume cleanup failed:', error.message); });

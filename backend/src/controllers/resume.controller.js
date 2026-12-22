@@ -1,9 +1,11 @@
 const path = require('path');
 const fs = require('fs');
 const pool = require('../config/db');
+const { pipeline } = require('stream/promises');
+const { storeResume, deleteStoredResume, readStoredResume } = require('../utils/resumeStorage');
 
 async function removeUploadedFile(filePath) {
-  if (filePath && fs.existsSync(filePath)) await fs.promises.unlink(filePath).catch(() => {});
+  if (filePath) await deleteStoredResume(filePath).catch((error) => console.error('Resume cleanup error:', error.message));
 }
 
 exports.uploadResume = async (req, res) => {
@@ -47,6 +49,7 @@ exports.uploadResume = async (req, res) => {
         return res.status(403).json({ error: 'Application does not belong to this candidate or company.' });
       }
     }
+    req.file.path = await storeResume(req.file);
     const client = await pool.connect();
     let saved;
     try {
@@ -129,12 +132,14 @@ exports.downloadResume = async (req, res) => {
     const resume = await findResumeForUser(Number(req.params.id), req.user);
     if (resume === false) return res.status(403).json({ error: 'You cannot access this resume.' });
     if (!resume) return res.status(404).json({ error: 'Resume not found.' });
-    const resolvedPath = path.resolve(resume.storage_path);
-    if (!fs.existsSync(resolvedPath)) return res.status(404).json({ error: 'Resume file missing on server.' });
-    return res.download(resolvedPath, path.basename(resume.file_name));
+    const stream = await readStoredResume(resume.storage_path);
+    if (!stream) return res.status(404).json({ error: 'Resume file missing on server.' });
+    res.attachment(path.basename(resume.file_name));
+    res.setHeader('Content-Type', resume.mime_type || 'application/octet-stream');
+    await pipeline(stream, res);
   } catch (error) {
     console.error('Resume download error:', error);
-    return res.status(500).json({ error: 'Failed to retrieve resume.' });
+    if (!res.headersSent) return res.status(500).json({ error: 'Failed to retrieve resume.' });
   }
 };
 

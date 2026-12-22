@@ -20,6 +20,7 @@ const validateRequest = require("./middleware/validateRequest");
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
 const app = express();
+if (process.env.VERCEL) app.set('trust proxy', 1);
 const helmet = require("helmet");
 
 app.use(helmet());
@@ -78,7 +79,7 @@ app.get("/api/health/db", async (req, res) => {
 app.get("/api/health", async (req, res) => {
     try {
         await pool.query("SELECT 1");
-        return res.json({ status: "ok", database: "connected" });
+        return res.json({ status: "ok", database: "connected", max_resume_mb: process.env.RESUME_STORAGE === 'blob' ? 4 : 5 });
     } catch (error) {
         return res.status(503).json({ status: "error", database: "disconnected" });
     }
@@ -136,6 +137,8 @@ const shutdown = async (signal) => {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-if (require.main === module) startServer();
+if (require.main === module && !process.env.VERCEL) startServer();
 
-module.exports = { app, startServer };
+module.exports = app;
+module.exports.app = app;
+module.exports.startServer = startServer;

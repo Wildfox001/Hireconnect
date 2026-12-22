@@ -657,6 +657,7 @@ const App = () => {
                 {resumeApplicationId && <small>This replaces the current resume on that application.</small>}
               </label>
               <ResumeUpload
+                maxSizeMb={health.max_resume_mb || 5}
                 candidateId={isStaff ? Number(selectedCandidateId) : user.id}
                 applicationId={resumeApplicationId || null}
                 token={token}

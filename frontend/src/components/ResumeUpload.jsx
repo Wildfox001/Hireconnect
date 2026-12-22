@@ -6,9 +6,7 @@ const ALLOWED_TYPES = [
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024;
-
-const ResumeUpload = ({ candidateId, applicationId = null, token, onUploadSuccess }) => {
+const ResumeUpload = ({ candidateId, applicationId = null, token, onUploadSuccess, maxSizeMb = 5 }) => {
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState({ type: '', message: '' });
   const [uploading, setUploading] = useState(false);
@@ -23,10 +21,10 @@ const ResumeUpload = ({ candidateId, applicationId = null, token, onUploadSucces
       if (fileInputRef.current) fileInputRef.current.value = '';
       return setStatus({ type: 'error', message: 'Only PDF, DOC, and DOCX files are allowed.' });
     }
-    if (selected.size > MAX_SIZE_BYTES) {
+    if (selected.size > maxSizeMb * 1024 * 1024) {
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      return setStatus({ type: 'error', message: 'File size must be 5 MB or less.' });
+      return setStatus({ type: 'error', message: `File size must be ${maxSizeMb} MB or less.` });
     }
 
     setFile(selected);
@@ -59,7 +57,7 @@ const ResumeUpload = ({ candidateId, applicationId = null, token, onUploadSucces
 
   return (
     <div className="resume-upload" style={{ padding: '1.25rem', border: '1px solid #cbd5e1', borderRadius: '12px', background: '#f1f5fb' }}>
-      <h3 style={{ marginTop: 0 }}>Upload Resume (PDF, DOC, DOCX — Max 5MB)</h3>
+      <h3 style={{ marginTop: 0 }}>Upload Resume (PDF, DOC, DOCX - Max {maxSizeMb} MB)</h3>
       <form onSubmit={handleSubmit}>
         <input
           ref={fileInputRef}

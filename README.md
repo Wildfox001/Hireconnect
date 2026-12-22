@@ -2,6 +2,10 @@
 
 HireConnect is a recruitment app with candidate sign-up, job applications, resume uploads, HR job and pipeline tools, hiring analytics, interviews, offers, and an admin workspace. The integrated project uses **PostgreSQL** for every backend module.
 
+## Vercel deployment
+
+See the [Vercel deployment guide](docs/VERCEL-DEPLOYMENT.md) for the two-project setup, hosted PostgreSQL, private resume storage and environment variables.
+
 ## User guide
 
 Read the [HireConnect User Guide (PDF)](docs/HireConnect-User-Guide.pdf) for step-by-step instructions for candidates, HR and administrators, including a full practice walkthrough and local setup.
