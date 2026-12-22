@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE } from '../services/api';
+import { useLiveRefresh } from '../services/liveRefresh';
 
 const filterControlStyle = {
   padding: '0.45rem 0.65rem',
-  background: '#1f2937',
-  color: '#f3f4f6',
-  border: '1px solid #374151',
+  background: '#f1f5f9',
+  color: '#24344d',
+  border: '1px solid #cbd5e1',
   borderRadius: '6px',
-  colorScheme: 'dark',
+  colorScheme: 'light',
 };
 
 const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
@@ -15,9 +16,11 @@ const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
   const [filters, setFilters] = useState({ job_id: '', start_date: '', end_date: '', status: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestVersion = useRef(0);
 
-  const fetchAnalytics = async () => {
-    setLoading(true);
+  const fetchAnalytics = async (silent = false) => {
+    const version = ++requestVersion.current;
+    if (!silent) setLoading(true);
     setError('');
     try {
       const query = new URLSearchParams(
@@ -29,18 +32,20 @@ const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to load analytics.');
-      setData(json);
+      if (version === requestVersion.current) setData(json);
     } catch (err) {
-      setError(err.message);
+      if (version === requestVersion.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (!token) return;
     fetchAnalytics();
+    return () => { requestVersion.current += 1; };
   }, [filters, token, refreshTrigger]);
+  useLiveRefresh(() => fetchAnalytics(true), Boolean(token), false);
 
   if (loading) return <p>Loading hiring analytics...</p>;
   if (error) return <p style={{ color: '#e74c3c' }}>{error}</p>;
@@ -50,11 +55,12 @@ const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
   const maxStageCount = Math.max(1, ...Object.values(stage_breakdown));
 
   return (
-    <div style={{ padding: '1.5rem', background: '#111827', color: '#f3f4f6', borderRadius: '10px', border: '1px solid #1f2937' }}>
-      <h2 style={{ marginTop: 0 }}>Hiring Analytics Dashboard</h2>
+    <div className="analytics-workspace" style={{ padding: '1.5rem', background: '#ffffff', color: '#24344d', borderRadius: '16px', border: '1px solid #dce5f1' }}>
+      <div className="workspace-page-heading"><div className="portal-eyebrow">Recruitment insights</div>
+      <h1>Hiring Analytics</h1><p>Explore application activity and hiring performance.</p></div>
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+      <div className="workspace-filters" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
         <select
           aria-label="Filter by job"
           value={filters.job_id}
@@ -96,21 +102,21 @@ const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
       </div>
 
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-        <div style={{ padding: '1rem', background: '#1f2937', borderRadius: '8px' }}>
-          <small style={{ color: '#9ca3af' }}>Open / Total Jobs</small>
+      <div className="analytics-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+        <div style={{ padding: '1rem', background: '#f1f5f9', borderRadius: '8px' }}>
+          <small style={{ color: '#64748b' }}>Open / Total Jobs</small>
           <h3 style={{ margin: '0.4rem 0 0' }}>{summary.open_jobs} / {summary.total_jobs}</h3>
         </div>
-        <div style={{ padding: '1rem', background: '#1f2937', borderRadius: '8px' }}>
-          <small style={{ color: '#9ca3af' }}>Total Applications</small>
+        <div style={{ padding: '1rem', background: '#f1f5f9', borderRadius: '8px' }}>
+          <small style={{ color: '#64748b' }}>Total Applications</small>
           <h3 style={{ margin: '0.4rem 0 0' }}>{summary.total_applications}</h3>
         </div>
-        <div style={{ padding: '1rem', background: '#1f2937', borderRadius: '8px' }}>
-          <small style={{ color: '#9ca3af' }}>Avg. Time-to-Hire</small>
+        <div style={{ padding: '1rem', background: '#f1f5f9', borderRadius: '8px' }}>
+          <small style={{ color: '#64748b' }}>Avg. Time-to-Hire</small>
           <h3 style={{ margin: '0.4rem 0 0' }}>{summary.avg_time_to_hire_days !== null ? `${summary.avg_time_to_hire_days} days` : 'N/A'}</h3>
         </div>
-        <div style={{ padding: '1rem', background: '#1f2937', borderRadius: '8px' }}>
-          <small style={{ color: '#9ca3af' }}>Offer Acceptance Rate</small>
+        <div style={{ padding: '1rem', background: '#f1f5f9', borderRadius: '8px' }}>
+          <small style={{ color: '#64748b' }}>Offer Acceptance Rate</small>
           <h3 style={{ margin: '0.4rem 0 0' }}>{summary.offer_acceptance_rate !== null ? `${summary.offer_acceptance_rate}%` : 'N/A'}</h3>
         </div>
       </div>
@@ -118,17 +124,17 @@ const HiringAnalyticsDashboard = ({ token, refreshTrigger = 0 }) => {
       {/* Pipeline Stage Breakdown */}
       <h3>Pipeline Stage Breakdown</h3>
       {summary.total_applications === 0 ? (
-        <p style={{ color: '#9ca3af' }}>No applications match the selected filters.</p>
+        <p style={{ color: '#64748b' }}>No applications match the selected filters.</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           {Object.entries(stage_breakdown).map(([stage, count]) => (
             <div key={stage} style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
               <span style={{ width: '90px' }}>{stage}</span>
-              <div style={{ flex: 1, background: '#374151', height: '18px', borderRadius: '4px' }}>
+              <div style={{ flex: 1, background: '#cbd5e1', height: '18px', borderRadius: '4px' }}>
                 <div
                   style={{
                     width: `${(count / maxStageCount) * 100}%`,
-                    background: '#38bdf8',
+                    background: '#2563eb',
                     height: '100%',
                     borderRadius: '4px',
                   }}

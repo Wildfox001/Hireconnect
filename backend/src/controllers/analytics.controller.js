@@ -1,96 +1,76 @@
-const db = require('../config/db');
+const pool = require('../config/db');
+
+const stageLabels = {
+  applied: 'Applied', screening: 'Screening', interview: 'Interview',
+  selected: 'Selected', offered: 'Offered', hired: 'Selected', rejected: 'Rejected',
+};
 
 exports.getHiringAnalytics = async (req, res) => {
   try {
-    const { job_id, start_date, end_date, status } = req.query;
-
-    const conditions = [];
-    const params = [];
-
-    if (job_id) {
-      const parsedJobId = Number(job_id);
-      if (!Number.isInteger(parsedJobId) || parsedJobId <= 0) {
-        return res.status(400).json({ error: 'Invalid job_id filter.' });
-      }
-      conditions.push('a.job_id = ?');
-      params.push(parsedJobId);
+    const values = [];
+    const filters = [];
+    const add = (sql, value) => { values.push(value); filters.push(sql.replace('?', `$${values.length}`)); };
+    if (req.user.role === 'hr') add('j.company_id = ?', req.user.companyId);
+    if (req.query.job_id) {
+      const id = Number(req.query.job_id);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid job_id filter.' });
+      add('j.id = ?', id);
     }
-    const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-    if (start_date) {
-      if (!DATE_REGEX.test(start_date)) {
-        return res.status(400).json({ error: 'Invalid start_date format. Use YYYY-MM-DD.' });
-      }
-      conditions.push('a.applied_at >= ?');
-      params.push(`${start_date} 00:00:00`);
+    if (req.query.start_date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(req.query.start_date)) return res.status(400).json({ error: 'Invalid start_date format. Use YYYY-MM-DD.' });
+      add('a.applied_at >= ?::date', req.query.start_date);
     }
-    if (end_date) {
-      if (!DATE_REGEX.test(end_date)) {
-        return res.status(400).json({ error: 'Invalid end_date format. Use YYYY-MM-DD.' });
-      }
-      conditions.push('a.applied_at <= ?');
-      params.push(`${end_date} 23:59:59`);
+    if (req.query.end_date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(req.query.end_date)) return res.status(400).json({ error: 'Invalid end_date format. Use YYYY-MM-DD.' });
+      add("a.applied_at < (?::date + INTERVAL '1 day')", req.query.end_date);
     }
-    if (status) {
-      conditions.push('a.stage = ?');
-      params.push(status);
+    if (req.query.status) {
+      const allowed = Object.values(stageLabels);
+      if (!allowed.includes(req.query.status)) return res.status(400).json({ error: 'Invalid status filter.' });
+      const internal = req.query.status === 'Selected' ? 'selected' : req.query.status.toLowerCase();
+      add('a.status::text = ?', internal);
     }
-
-    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    const [[jobStats]] = await db.execute(
-      `SELECT COUNT(*) AS total_jobs,
-              SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS open_jobs
-       FROM jobs`
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    const stats = await pool.query(
+      `SELECT COUNT(DISTINCT j.id)::int AS total_jobs,
+              COUNT(DISTINCT j.id) FILTER (WHERE j.status='published')::int AS open_jobs,
+              COUNT(a.id)::int AS total_applications,
+              AVG(EXTRACT(EPOCH FROM (a.hired_at-a.applied_at))/86400) FILTER (WHERE a.hired_at IS NOT NULL) AS avg_days,
+              COUNT(a.id) FILTER (WHERE a.offer_status IN ('issued','accepted','declined'))::int AS offers_extended,
+              COUNT(a.id) FILTER (WHERE a.offer_status='accepted')::int AS offers_accepted
+       FROM jobs j LEFT JOIN applications a ON a.job_id=j.id ${where}`,
+      values
     );
-
-    const [stageRows] = await db.execute(
-      `SELECT a.stage, COUNT(*) AS count
-       FROM applications a
-       ${whereClause}
-       GROUP BY a.stage`,
-      params
+    const stageResults = await pool.query(
+      `SELECT a.status::text AS stage, COUNT(*)::int AS count
+       FROM applications a JOIN jobs j ON j.id=a.job_id ${where}
+       GROUP BY a.status`, values
     );
-
-    const [[kpiRow]] = await db.execute(
-      `SELECT
-         COUNT(*) AS total_applications,
-         AVG(CASE WHEN a.hired_at IS NOT NULL AND a.hired_at >= a.applied_at
-                  THEN DATEDIFF(a.hired_at, a.applied_at) END) AS avg_time_to_hire_days,
-         SUM(CASE WHEN a.offer_status IN ('issued', 'accepted', 'declined') THEN 1 ELSE 0 END) AS offers_extended,
-         SUM(CASE WHEN a.offer_status = 'accepted' THEN 1 ELSE 0 END) AS offers_accepted
-       FROM applications a
-       ${whereClause}`,
-      params
+    const jobs = await pool.query(
+      `SELECT j.id, j.job_title AS title FROM jobs j ${req.user.role === 'hr' ? 'WHERE j.company_id=$1' : ''} ORDER BY title`,
+      req.user.role === 'hr' ? [req.user.companyId] : []
     );
-
-    const [jobsList] = await db.execute('SELECT id, title FROM jobs ORDER BY title ASC');
-
-    const stages = ['Applied', 'Screening', 'Interview', 'Selected', 'Offered', 'Rejected'];
-    const stageCounts = Object.fromEntries(stages.map((s) => [s, 0]));
-    stageRows.forEach((r) => { stageCounts[r.stage] = Number(r.count); });
-
-    const offersExtended = Number(kpiRow.offers_extended || 0);
-    const offersAccepted = Number(kpiRow.offers_accepted || 0);
-    const offerAcceptanceRate = offersExtended > 0
-      ? Number(((offersAccepted / offersExtended) * 100).toFixed(1))
-      : null;
-
+    const summary = stats.rows[0];
+    const stages = Object.fromEntries(['Applied','Screening','Interview','Selected','Offered','Rejected'].map((stage) => [stage, 0]));
+    for (const item of stageResults.rows) {
+      const label = stageLabels[item.stage];
+      if (label) stages[label] += Number(item.count);
+    }
+    const extended = Number(summary.offers_extended || 0);
     return res.json({
       definitions: {
-        time_to_hire: 'Average days between applied_at and hired_at for hired candidates with valid dates.',
-        offer_acceptance_rate: 'Accepted offers divided by total issued/accepted/declined offers.',
+        time_to_hire: 'Average elapsed days from application to hire.',
+        offer_acceptance_rate: 'Accepted offers divided by issued, accepted, and declined offers.',
       },
       summary: {
-        total_jobs: Number(jobStats.total_jobs || 0),
-        open_jobs: Number(jobStats.open_jobs || 0),
-        total_applications: Number(kpiRow.total_applications || 0),
-        avg_time_to_hire_days: kpiRow.avg_time_to_hire_days !== null
-          ? Number(Number(kpiRow.avg_time_to_hire_days).toFixed(1))
-          : null,
-        offer_acceptance_rate: offerAcceptanceRate,
+        total_jobs: Number(summary.total_jobs || 0),
+        open_jobs: Number(summary.open_jobs || 0),
+        total_applications: Number(summary.total_applications || 0),
+        avg_time_to_hire_days: summary.avg_days == null ? null : Number(Number(summary.avg_days).toFixed(1)),
+        offer_acceptance_rate: extended ? Number(((Number(summary.offers_accepted) / extended) * 100).toFixed(1)) : null,
       },
-      stage_breakdown: stageCounts,
-      jobs: jobsList,
+      stage_breakdown: stages,
+      jobs: jobs.rows,
     });
   } catch (error) {
     console.error('Analytics error:', error);
